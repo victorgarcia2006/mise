@@ -67,19 +67,49 @@ class TablesScreen extends StatelessWidget {
                   const SizedBox(height: 120),
                   Center(child: Text(state.busy ? 'Cargando mesas…' : 'No hay mesas. Desliza hacia abajo para reintentar.')),
                 ])
-              : GridView.builder(
-                  padding: const EdgeInsets.all(MiseSpace.s7),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 280,
-                    mainAxisExtent: 168,
-                    crossAxisSpacing: MiseSpace.s5,
-                    mainAxisSpacing: MiseSpace.s5,
-                  ),
-                  itemCount: state.tables.length,
-                  itemBuilder: (_, i) => _TableCard(table: state.tables[i], onTap: () => _open(context, state.tables[i])),
+              : Column(
+                  children: [
+                    _Summary(tables: state.tables),
+                    Expanded(
+                      child: GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(MiseSpace.s7, MiseSpace.s6, MiseSpace.s7, MiseSpace.s7),
+                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 320,
+                          mainAxisExtent: 224,
+                          crossAxisSpacing: MiseSpace.s5,
+                          mainAxisSpacing: MiseSpace.s5,
+                        ),
+                        itemCount: state.tables.length,
+                        itemBuilder: (_, i) => _TableCard(table: state.tables[i], onTap: () => _open(context, state.tables[i])),
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// Resumen del salón: cuántas mesas hay en cada estado.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.tables});
+  final List<TableInfo> tables;
+
+  @override
+  Widget build(BuildContext context) {
+    int n(String st) => tables.where((t) => t.status == st).length;
+    final items = [('Libres', n('free'), 'free'), ('Ocupadas', n('occupied'), 'occupied'), ('Cuenta pedida', n('billing'), 'billing'), ('Cobrando', n('paying'), 'paying')];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(MiseSpace.s7, MiseSpace.s6, MiseSpace.s7, 0),
+      child: Row(children: [
+        for (final (label, count, status) in items) ...[
+          Text('$count', style: MiseType.figure),
+          const SizedBox(width: MiseSpace.s3),
+          StatusPill(status: status, label: label),
+          const SizedBox(width: MiseSpace.s6),
+        ],
+      ]),
     );
   }
 }
@@ -110,7 +140,7 @@ class _TableCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Mesa', style: MiseType.label.copyWith(color: MiseSemantic.textoSuave)),
-                Text('${table.number}', style: MiseType.figureLarge.copyWith(fontSize: 44, height: 1.1)),
+                Text('${table.number}', style: MiseType.figureLarge.copyWith(fontSize: 64, height: 1.05)),
                 const Spacer(),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

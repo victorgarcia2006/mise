@@ -6,7 +6,7 @@ import 'package:mise_brand/mise_tokens.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
-import '../widgets/qr_view.dart';
+import '../widgets/qr_to_check.dart';
 
 /// Cobro con CoDi: QR, cuenta regresiva y estados (pendiente, pagado, expirado, cancelado, fallido).
 class PayScreen extends StatefulWidget {
@@ -75,8 +75,21 @@ class _PayScreenState extends State<PayScreen> {
             backgroundColor: MiseSemantic.superficieOscura,
             foregroundColor: MiseSemantic.textoSobreOscuro,
             automaticallyImplyLeading: false,
-            title: Text('Cobro con CoDi · Mesa ${bill?.tableNumber ?? ''}',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: MiseSemantic.textoSobreOscuro)),
+            // Volver a la cuenta NO cancela el cobro: el QR sigue vivo y la cuenta queda en "Ver cobro en curso".
+            leading: p == null || p.paid
+                ? null
+                : IconButton(
+                    tooltip: 'Volver a la cuenta (el cobro sigue activo)',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+            titleSpacing: p == null || p.paid ? MiseSpace.s7 : 0,
+            title: Row(children: [
+              const MiseLogo(),
+              const SizedBox(width: MiseSpace.s4),
+              Text('Cobro con CoDi · Mesa ${bill?.tableNumber ?? ''}',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: MiseSemantic.textoSobreOscuro)),
+            ]),
             actions: [
               if (!s.online)
                 Padding(
@@ -88,10 +101,14 @@ class _PayScreenState extends State<PayScreen> {
           body: p == null
               ? const Center(child: Text('Preparando el cobro…'))
               : Padding(
-                  padding: const EdgeInsets.all(MiseSpace.s8),
+                  padding: const EdgeInsets.symmetric(horizontal: MiseSpace.s8, vertical: MiseSpace.s6),
                   child: Row(
                     children: [
-                      Expanded(child: Center(child: _Left(p: p))),
+                      // El QR ocupa y centra toda su mitad, lo más grande que quepa.
+                      Expanded(child: LayoutBuilder(builder: (context, c) {
+                        final side = (c.maxWidth < c.maxHeight ? c.maxWidth : c.maxHeight).clamp(240.0, 640.0);
+                        return Center(child: _Left(p: p, size: side));
+                      })),
                       const SizedBox(width: MiseSpace.s8),
                       Expanded(child: _Right(state: s, p: p, onCancel: _cancel, onNewQr: _newQr)),
                     ],
@@ -104,22 +121,19 @@ class _PayScreenState extends State<PayScreen> {
 }
 
 class _Left extends StatelessWidget {
-  const _Left({required this.p});
+  const _Left({required this.p, required this.size});
   final PaymentInfo p;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    if (p.paid) {
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        const MiseLogo(size: 220),
-        const SizedBox(height: MiseSpace.s6),
-        Icon(Icons.check_circle, size: 72, color: MiseSemantic.estadoExito, semanticLabel: 'Pago recibido'),
-      ]);
+    // Pendiente o pagado: el mismo lienzo. Al pasar a pagado el QR se transforma en logo y luego en palomita.
+    if (p.paid || (p.pending && p.qrString != null)) {
+      return QrToCheck(qrString: p.qrString, paid: p.paid, size: size);
     }
-    if (p.pending && p.qrString != null) return QrView(data: p.qrString!, size: 440);
     return SizedBox(
-      width: 440,
-      height: 440,
+      width: size,
+      height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: MiseSemantic.superficieMarco,
@@ -162,9 +176,16 @@ class _Right extends StatelessWidget {
         const SizedBox(height: MiseSpace.s3),
         Text(state.bill == null ? '' : 'Cuenta ${state.bill!.number}', style: MiseType.bodyLarge.copyWith(color: MiseSemantic.textoSuave)),
         const SizedBox(height: MiseSpace.s8),
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: MiseSpace.s3),
-        Text(body, style: MiseType.bodyLarge.copyWith(color: MiseSemantic.textoSuave)),
+        // "Pago recibido" aparece cuando el logo ya se reconoce (1.0 s), no mientras el QR todavía se deshace.
+        _AfterDelay(
+          key: ValueKey(p.status),
+          delay: p.paid && !state.paidAtOpen ? const Duration(milliseconds: 1000) : Duration.zero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: MiseSpace.s3),
+            Text(body, style: MiseType.bodyLarge.copyWith(color: MiseSemantic.textoSuave)),
+          ]),
+        ),
         if (p.pending) ...[
           const SizedBox(height: MiseSpace.s6),
           Row(children: [
@@ -223,4 +244,43 @@ class _SimBanner extends StatelessWidget {
           TextButton(onPressed: onTap, child: const Text('Simular pago')),
         ]),
       );
+}
+
+/// Muestra [child] con un fundido después de [delay]. Con "reducir movimiento" aparece de inmediato.
+class _AfterDelay extends StatefulWidget {
+  const _AfterDelay({super.key, required this.delay, required this.child});
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_AfterDelay> createState() => _AfterDelayState();
+}
+
+class _AfterDelayState extends State<_AfterDelay> {
+  Timer? _t;
+  late bool _shown = widget.delay == Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_shown) _t = Timer(widget.delay, () => mounted ? setState(() => _shown = true) : null);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedOpacity(
+      opacity: _shown || reduced ? 1 : 0,
+      duration: reduced ? Duration.zero : MiseMotion.base,
+      curve: MiseMotion.entrada,
+      // El espacio ya está reservado: el texto no empuja nada al aparecer.
+      child: widget.child,
+    );
+  }
 }

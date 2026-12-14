@@ -102,6 +102,33 @@ Pantalla de cobro: QR pintado módulo a módulo (base para la animación), impor
 - Impresión (bloque 4), Mise Admin (bloque 4), animación completa y pulido.
 - La tablet no se probó en dispositivo físico.
 
+## 2026-12-14 · Bloque 3b: animación del pago y pulido de la tablet
+
+### Animación QR → logo → palomita (`apps/tablet/lib/widgets/qr_to_check.dart`)
+- **Guías de Impeccable aplicadas:** `reference/animate.md` (modo Operate: el movimiento sirve a un estado; un solo momento focal con tesis; descarta fundido genérico) y la sección "Components & motion" de `reference/android.md` (patrones de movimiento de Material y respeto a "Quitar animaciones"). Tesis: *el cobro es la última pieza del flujo, así que el QR se vuelve el logo y el logo se vuelve la palomita, con una sola geometría.*
+- **Dónde me aparto de la guía, a propósito:** la tabla de `animate.md` pone 500–800 ms para una entrada focal y desaconseja el rebote por reflejo. Aquí lo pidió Víctor expresamente (2.7 s en total, rebote corto). Cada tramo dura 1.0 / 0.4 / 1.1 s. Lo compensa que el cobro ya está confirmado cuando empieza: la mesa ya está libre, el botón "Volver a las mesas" funciona desde el primer instante y la animación nunca retiene el flujo. Las curvas siguen la guía: llegada con desaceleración (`Cubic(0.45,0,0.15,1)` para los módulos), sin rebote salvo el de la palomita (≈9 %, 0.35 s).
+- **Una sola geometría:** `AnimationController` único (2.7 s) con intervalos; los módulos oscuros se dibujan con `CustomPainter` a partir de `qrString` (no `qrImage`), una celda por módulo. Cada módulo viaja por una curva de Bézier, escalonado, a un hueco de los 8 mosaicos y pasa de café a naranja; el marco crece de 1 px a 31.5 u de grosor con el radio del logo. Después, la V (el hueco entre dos mosaicos) interpola sus tres puntos hacia los de la palomita y se completa con `PathMetric`; los demás mosaicos se encogen hacia el centro con retraso escalonado y se desvanecen.
+- **Línea de tiempo:** 0.0–1.0 s QR → logo · 1.0–1.4 s asentamiento (latido de 2.8 %) · 1.4–2.5 s logo → palomita (el trazo se dibuja entre 1.9 y 2.3 s, rebote 2.25–2.62 s) · 2.5–2.7 s reposo. Los tiempos están en `tokens.json` (`pago_*`); los tokens `qr_formacion` y similares del bloque 1 se eliminaron porque ya no describían la secuencia.
+- **Cuándo se dispara:** solo cuando el pago pasa a `paid` (webhook, consulta de respaldo o "Simular pago" en desarrollo). Si la pantalla se abre con el pago ya confirmado, muestra el estado final sin animar.
+- **Reducir movimiento:** con `disableAnimations` hay un fundido de 240 ms del QR al estado final, sin desplazamientos.
+- **El texto "Pago recibido" espera 1.0 s** (a que el logo se reconozca) para que el cierre y la palabra lleguen juntos; el lector de pantalla lo anuncia de inmediato.
+- **Geometría del logo:** los 8 mosaicos están en `logo_geometry.dart`, copiados del SVG de la marca. `logo_geometry_test.dart` falla si dejan de ser idénticos.
+
+### Verificación (con fotogramas, no con palabras)
+- `test/qr_to_check_test.dart` renderiza 13 fotogramas (t = 0, 0.2, 0.35, 0.5, 0.8, 1.0, 1.15, 1.3, 1.6, 1.9, 2.2, 2.5, 2.7 s) en `docs/capturas/animacion/` más una hoja de contacto, y **falla si dos fotogramas consecutivos son casi idénticos** (menos de 0.2 % de píxeles distintos). Resultado: el cambio entre fotogramas va de 4.7 % a 66 %; los dos últimos (2.5 y 2.7 s) difieren 0.7 % porque es el reposo tras el rebote.
+- **En el emulador** se grabó la pantalla durante un pago simulado y se extrajeron 14 fotogramas (`docs/capturas/animacion/emulador/`). Coinciden con los de la prueba. El video sale a unos 18 cuadros por segundo con tiempos variables, así que los instantes del emulador son aproximados (±0.06 s).
+- **QR escaneable:** antes de pagar es oscuro sobre claro, con zona de silencio de 4 módulos (la tarjeta mide n+8 módulos). La prueba comprueba que cada módulo se pinta del color que le toca y que esa zona está limpia. Además, un lector independiente (OpenCV, en un entorno aislado en `.tools/`, no es dependencia del proyecto) decodificó el fotograma inicial de la animación con los 228 caracteres exactos y la captura del emulador.
+- **Aún falta:** una prueba con un QR real de CoDi (no hay API key) y la prueba en dispositivo físico, donde el rendimiento de unos 1 000 rectángulos por cuadro no se ha medido.
+
+### Pulido (antes → después en `docs/capturas/bloque3/` y `docs/capturas/pulido/`)
+- **Diálogo de comentario:** ahora se desplaza y los botones quedan visibles con el teclado abierto (`06b` mostraba un desborde de 82 px; `despues-dialogo-teclado` no). El fondo ya no se encoge (quitaba además un desborde de 1 px).
+- **Cobro:** el QR ocupa y centra su mitad (hasta 640 dp), el logo va en la barra y hay una flecha de regreso que no cancela el cobro.
+- **Pedido:** − 2 + en una sola fila, con "Editar comentario" debajo.
+- **Mesas:** resumen por estado, tarjetas más grandes y datos de demostración repuestos con `/demo/reset`.
+- **Critique de Impeccable (modo nativo, solo valoración de diseño):** 27/40, "Aceptable". 12 hallazgos, 4 corregidos en este pulido (F1, F2, F3, F9) y 8 abiertos (ver la lista en `.impeccable/critique/`). Los abiertos más relevantes: las mesas ocupadas no muestran personas ni total (necesita el dato en la API), mitad izquierda del pedido casi vacía, sin tema oscuro. Se probó también con escala de fuente 1.3: no hay recortes.
+- **Impeccable `polish`** se aplicó como pasada acotada a esos hallazgos, no como rediseño; no se ejecutó `audit` ni `shot` (son para web).
+- **Taste:** sigue sin invocarse. Los diales del bloque 1 siguen siendo un plan.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|

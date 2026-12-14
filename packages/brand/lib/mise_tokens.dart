@@ -114,11 +114,10 @@ abstract final class MiseMotion {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration base = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 350);
-  static const Duration qrFormacion = Duration(milliseconds: 800);
-  static const Duration qrConvergencia = Duration(milliseconds: 600);
-  static const Duration marcoDibujo = Duration(milliseconds: 300);
-  static const Duration palomita = Duration(milliseconds: 400);
-  static const Duration pagoSostenido = Duration(milliseconds: 1800);
+  static const Duration pagoQrALogo = Duration(milliseconds: 1000);
+  static const Duration pagoAsentamiento = Duration(milliseconds: 400);
+  static const Duration pagoLogoAPalomita = Duration(milliseconds: 1100);
+  static const Duration pagoTotal = Duration(milliseconds: 2700);
   static const Duration reducido = Duration(milliseconds: 120);
   static const Curve estandar = Cubic(0.16, 1, 0.3, 1);
   static const Curve entrada = Cubic(0, 0, 0.2, 1);

@@ -55,6 +55,9 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | `qr` 4.0 (MIT, Dart puro) | Calcular los módulos del QR; la tablet los pinta ella misma (necesario para la animación QR → logo). |
 | `mise_brand` (local, `packages/brand`) | Tokens y logo de Mise. |
 
+## Herramientas de verificación (no son dependencias del proyecto)
+- **OpenCV (`opencv-python-headless`)**, Apache-2.0, en un entorno virtual aislado en `.tools/venv-qr/` (no se versiona). Solo decodifica el QR de las capturas y extrae fotogramas de la grabación del emulador, para comprobar con un lector independiente que el QR es escaneable.
+
 ## Real contra simulado en el cobro
 - **Real (código del proyecto):** creación del QR, firma y webhook, idempotencia, expiración, pago tardío, conciliación, respaldo por consulta.
 - **Aún no ejercitado contra pey de verdad:** falta la API key. Las pruebas usan un cliente de pey falso que imita los esquemas de la especificación OpenAPI de pey (2026-10-20).

@@ -93,6 +93,8 @@ class _OrderScreenState extends State<OrderScreen> {
         final cat = cats.isEmpty ? null : cats[_category.clamp(0, cats.length - 1)];
 
         return Scaffold(
+          // El teclado solo lo usa el diálogo de comentario (que ya lo respeta); la pantalla de fondo no se encoge.
+          resizeToAvoidBottomInset: false,
           appBar: AppBar(
             toolbarHeight: 64,
             backgroundColor: MiseSemantic.superficieOscura,
@@ -340,47 +342,35 @@ class _LineRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (line.sent)
-            SizedBox(width: 40, child: Text('${line.quantity}×', style: MiseType.figure))
-          else
-            Column(
-              children: [
-                _RoundBtn(icon: Icons.add, label: 'Una más de ${line.name}', onTap: () => onQty(line, line.quantity + 1)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: MiseSpace.s2),
-                  child: Text('${line.quantity}', style: MiseType.figure),
-                ),
-                _RoundBtn(
-                    icon: line.quantity == 1 ? Icons.delete_outline : Icons.remove,
-                    label: line.quantity == 1 ? 'Quitar ${line.name}' : 'Una menos de ${line.name}',
-                    onTap: () => onQty(line, line.quantity - 1)),
-              ],
-            ),
-          const SizedBox(width: MiseSpace.s4),
+          if (line.sent) SizedBox(width: 40, child: Text('${line.quantity}×', style: MiseType.figure)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: MiseSpace.s3),
                 Text(line.name, style: MiseType.bodyLarge.copyWith(fontWeight: FontWeight.w600)),
-                if (line.sent)
-                  Text('En cocina', style: MiseType.caption.copyWith(color: MiseSemantic.estadoExito))
-                else
-                  const SizedBox.shrink(),
+                if (line.sent) Text('En cocina', style: MiseType.caption.copyWith(color: MiseSemantic.estadoExito)),
                 if (hasComment) Text(line.comment!, style: MiseType.body.copyWith(color: MiseSemantic.textoSuave, fontStyle: FontStyle.italic)),
-                if (!line.sent)
+                if (!line.sent) ...[
+                  const SizedBox(height: MiseSpace.s3),
+                  // − 2 +  en una sola fila
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _RoundBtn(
+                        icon: line.quantity == 1 ? Icons.delete_outline : Icons.remove,
+                        label: line.quantity == 1 ? 'Quitar ${line.name}' : 'Una menos de ${line.name}',
+                        onTap: () => onQty(line, line.quantity - 1)),
+                    SizedBox(width: 48, child: Text('${line.quantity}', textAlign: TextAlign.center, style: MiseType.figure)),
+                    _RoundBtn(icon: Icons.add, label: 'Una más de ${line.name}', onTap: () => onQty(line, line.quantity + 1)),
+                  ]),
                   TextButton(
                     style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                     onPressed: () => onComment(line),
                     child: Text(hasComment ? 'Editar comentario' : 'Agregar comentario'),
                   ),
+                ],
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: MiseSpace.s3),
-            child: Text(money(line.totalCents), style: MiseType.figure),
-          ),
+          Text(money(line.totalCents), style: MiseType.figure),
         ],
       ),
     );
@@ -430,6 +420,9 @@ class _CommentDialogState extends State<_CommentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        // Con el teclado abierto en horizontal casi no queda alto: el contenido se desplaza y los botones siguen visibles.
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: MiseSpace.s8, vertical: MiseSpace.s4),
         title: Text('Comentario para ${widget.line.name}'),
         content: SizedBox(
           width: 460,
@@ -442,6 +435,7 @@ class _CommentDialogState extends State<_CommentDialog> {
                 autofocus: true,
                 maxLength: 140,
                 maxLines: 2,
+                scrollPadding: const EdgeInsets.only(bottom: MiseSpace.s8),
                 decoration: const InputDecoration(hintText: 'Ej. sin cebolla'),
               ),
               const SizedBox(height: MiseSpace.s3),
@@ -522,7 +516,7 @@ class _BillPanel extends StatelessWidget {
                 const SizedBox(height: MiseSpace.s5),
                 FilledButton(
                   onPressed: busy || (blockedReason != null && bill.status != 'paying') ? null : onPay,
-                  child: Text(bill.status == 'paying' ? 'Ver cobro en curso' : 'Pagar con CoDi'),
+                  child: Text(busy ? 'Generando código…' : bill.status == 'paying' ? 'Ver cobro en curso' : 'Pagar con CoDi'),
                 ),
                 if (blockedReason != null && bill.status != 'paying')
                   Padding(

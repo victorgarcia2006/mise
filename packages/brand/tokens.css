@@ -88,11 +88,10 @@
   --mise-duration-fast: 150ms;
   --mise-duration-base: 220ms;
   --mise-duration-slow: 350ms;
-  --mise-duration-qr-formacion: 800ms;
-  --mise-duration-qr-convergencia: 600ms;
-  --mise-duration-marco-dibujo: 300ms;
-  --mise-duration-palomita: 400ms;
-  --mise-duration-pago-sostenido: 1800ms;
+  --mise-duration-pago-qr-a-logo: 1000ms;
+  --mise-duration-pago-asentamiento: 400ms;
+  --mise-duration-pago-logo-a-palomita: 1100ms;
+  --mise-duration-pago-total: 2700ms;
   --mise-duration-reducido: 120ms;
   --mise-ease-estandar: cubic-bezier(0.16, 1, 0.3, 1);
   --mise-ease-entrada: cubic-bezier(0, 0, 0.2, 1);
@@ -151,11 +150,10 @@
     --mise-duration-fast: var(--mise-duration-reducido);
     --mise-duration-base: var(--mise-duration-reducido);
     --mise-duration-slow: var(--mise-duration-reducido);
-    --mise-duration-qr-formacion: var(--mise-duration-reducido);
-    --mise-duration-qr-convergencia: var(--mise-duration-reducido);
-    --mise-duration-marco-dibujo: var(--mise-duration-reducido);
-    --mise-duration-palomita: var(--mise-duration-reducido);
-    --mise-duration-pago-sostenido: var(--mise-duration-reducido);
+    --mise-duration-pago-qr-a-logo: var(--mise-duration-reducido);
+    --mise-duration-pago-asentamiento: var(--mise-duration-reducido);
+    --mise-duration-pago-logo-a-palomita: var(--mise-duration-reducido);
+    --mise-duration-pago-total: var(--mise-duration-reducido);
     --mise-stagger: 0ms;
   }
 }

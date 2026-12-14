@@ -15,8 +15,9 @@ class MiseLogo extends StatelessWidget {
 
 /// Estado de una mesa: color + texto (el color nunca va solo).
 class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.status});
+  const StatusPill({super.key, required this.status, this.label});
   final String status;
+  final String? label;
 
   static const _labels = {'free': 'Libre', 'occupied': 'Ocupada', 'billing': 'Cuenta pedida', 'paying': 'Cobrando'};
 
@@ -35,7 +36,7 @@ class StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(MiseRadius.pill),
         border: Border.all(color: status == 'free' ? MiseSemantic.borde : Colors.transparent),
       ),
-      child: Text(_labels[status] ?? status, style: MiseType.label.copyWith(color: fg)),
+      child: Text(label ?? _labels[status] ?? status, style: MiseType.label.copyWith(color: fg)),
     );
   }
 }

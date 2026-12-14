@@ -29,6 +29,8 @@ class AppState extends ChangeNotifier {
   // Cobro CoDi en curso
   ServerInfo serverInfo = const ServerInfo(payLimitCents: 5000, simulated: false);
   PaymentInfo? payment;
+  /// ¿La pantalla de cobro se abrió con el pago ya confirmado? Entonces no hay animación ni retraso.
+  bool paidAtOpen = false;
   String? _payKey; // Idempotency-Key del intento actual; se conserva para reintentar sin crear otro QR
   Timer? _payPoll;
 
@@ -232,6 +234,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _setPayment(PaymentInfo p) {
+    if (payment == null) paidAtOpen = p.paid;
     // Una actualización sin QR (p. ej. "expiró") no debe borrar el QR que ya teníamos.
     payment = p;
     if (p.pending) {
@@ -312,6 +315,7 @@ class AppState extends ChangeNotifier {
 
   /// Vuelve de "expirado/cancelado/fallido" a la cuenta para generar otro QR.
   void clearPayment() {
+    paidAtOpen = false;
     _stopPayPoll();
     payment = null;
     _payKey = null;
