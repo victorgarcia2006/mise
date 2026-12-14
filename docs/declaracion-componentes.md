@@ -31,7 +31,7 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | MongoDB | Base de datos. En desarrollo: `mongod` 7.0 local. Producción: pendiente (decisión D3: Railway). |
 
 ## Fuentes tipográficas, librerías y paquetes
-**Tipografía (propuesta, archivos aún sin descargar):** Marcellus (display, SIL OFL) y Source Sans 3 (texto y cifras, SIL OFL), ambas de Google Fonts. Mientras no se empaqueten los `.woff2`, la app usa la fuente de respaldo del sistema.
+**Tipografía:** Marcellus (display) y Source Sans 3 (texto y cifras), ambas SIL Open Font License, de Google Fonts (repo `google/fonts`). Archivos y licencias en `apps/tablet/assets/fonts/`.
 
 **`apps/api`** (npm, todos de código abierto; se listan solo los directos):
 | Paquete | Para qué |

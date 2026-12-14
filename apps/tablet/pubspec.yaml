@@ -23,3 +23,18 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Marcellus
+      fonts:
+        - asset: assets/fonts/Marcellus-Regular.ttf
+    # Fuente variable (eje wght 200-900): el mismo archivo sirve a todos los pesos.
+    - family: Source Sans 3
+      fonts:
+        - asset: assets/fonts/SourceSans3-VF.ttf
+          weight: 400
+        - asset: assets/fonts/SourceSans3-VF.ttf
+          weight: 500
+        - asset: assets/fonts/SourceSans3-VF.ttf
+          weight: 600
+        - asset: assets/fonts/SourceSans3-VF.ttf
+          weight: 700

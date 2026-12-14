@@ -46,7 +46,7 @@ Carpeta del proyecto: `C:\Users\Ensamble\Documents\mise`, git inicializado en `m
 ## 2026-12-13 · Bloque 2 (backend base, seed y tablet)
 
 ### Tipografía
-Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) solo asignó la dirección **índice 6** de una lista de siete que armé a partir del mundo de la audiencia (mosaico de talavera, lotería, rotulismo, comanda térmica, papel picado, **inscripciones en cantera rosa de Zacatecas**, pizarrón). De ahí salen **Marcellus** (display, serifa inscripcional con un solo peso, 400) y **Source Sans 3** (texto y cifras tabulares). La elección de las fuentes concretas es mía; lo que decidió el motor fue la dirección. Los `.woff2` aún no se descargan (hace falta tu permiso: archivos, origen Google Fonts, tamaño pequeño); mientras, la app usa la fuente de respaldo. Los roles de display pasaron a peso 400 porque Marcellus no tiene otro.
+Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) solo asignó la dirección **índice 6** de una lista de siete que armé a partir del mundo de la audiencia (mosaico de talavera, lotería, rotulismo, comanda térmica, papel picado, **inscripciones en cantera rosa de Zacatecas**, pizarrón). De ahí salen **Marcellus** (display, serifa inscripcional con un solo peso, 400) y **Source Sans 3** (texto y cifras tabulares). La elección de las fuentes concretas es mía; lo que decidió el motor fue la dirección. Descargadas con tu permiso desde el repositorio `google/fonts` (OFL): `Marcellus-Regular.ttf` (46 KB) y `SourceSans3[wght].ttf` (646 KB, fuente variable). Se usan TTF y no WOFF2 porque Flutter en Android no lee WOFF2. Verificado: tienen ÁÉÍÓÚÑ¿¡ y los dígitos de Source Sans 3 son tabulares por defecto. Los pesos 400–700 de la variable se ven distintos en Android. Los roles de display pasaron a peso 400 porque Marcellus no tiene otro.
 
 ### Backend (`apps/api`)
 - **NestJS 11 + Mongoose 8**, no las últimas. Nest 12 es solo ESM y Jest no puede cargarlo; el driver de Mongoose 9 falla dentro de Jest ("Missing required sub-document 'driver'"). Con las versiones elegidas la app corre igual en `node` y en las pruebas.
@@ -64,7 +64,9 @@ Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) s
 ### Pruebas
 - Backend: 25 pruebas (dinero, flujo mesa→comanda→cuenta, validaciones, CORS, `/demo/reset`, Socket.IO, seed idempotente). Tablet: 2 pruebas de modelos y formato de dinero.
 - Verificado a mano en el navegador contra la API real: entrar, abrir mesa 3, agregar, comentar, enviar, pedir cuenta, recargar y retomar.
-- **No probado todavía:** la tablet en un dispositivo o emulador Android (el SDK existe, pero no se compiló un APK).
+- **Android:** probada en el emulador *Pixel Tablet API 34* (2560×1600): APK de depuración, entrar, abrir mesa 4 con 2 personas, agregar, enviar a cocina y pedir cuenta contra la API local (`http://10.0.2.2:3000`). Total $34.00, dentro del tope. Falta probar en una tablet física y el APK de release (en release hace falta `https`; el tráfico `http` solo se permite en depuración).
+- Manifiesto Android: permiso `INTERNET`, orientación horizontal, nombre "Mise Comanda".
+- Licencias del SDK de Android: `flutter doctor` avisa que algunas no están aceptadas; la compilación funcionó sin ellas. No las acepté por ti.
 
 ### Entorno local
 - MongoDB local (`mongod` 7.0) con datos en `.tools/mongo-data` (fuera de git).
