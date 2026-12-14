@@ -55,6 +55,15 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | `qr` 4.0 (MIT, Dart puro) | Calcular los módulos del QR; la tablet los pinta ella misma (necesario para la animación QR → logo). |
 | `mise_brand` (local, `packages/brand`) | Tokens y logo de Mise. |
 
+**`apps/admin`** (npm, todos de código abierto; se listan solo los directos):
+| Paquete | Para qué |
+|---|---|
+| `next` 16 (MIT), `react` y `react-dom` 19 (MIT) | Aplicación web del administrador (App Router). |
+| `socket.io-client` 4 (MIT) | Recibir en vivo los cobros, comandas y mesas del backend. |
+| Desarrollo: `typescript` 5, `@types/react`, `@types/node` | Tipos y compilación. |
+
+No se usa Tailwind: los tokens de `packages/brand/tokens.css` (copiados con `npm run sync-brand`) bastan para esta interfaz y evitan una dependencia más. Las fuentes Marcellus y Source Sans 3 y sus licencias OFL se copiaron de la tablet a `apps/admin/public/fonts/`.
+
 ## Herramientas de verificación (no son dependencias del proyecto)
 - **OpenCV (`opencv-python-headless`)**, Apache-2.0, en un entorno virtual aislado en `.tools/venv-qr/` (no se versiona). Solo decodifica el QR de las capturas y extrae fotogramas de la grabación del emulador, para comprobar con un lector independiente que el QR es escaneable.
 

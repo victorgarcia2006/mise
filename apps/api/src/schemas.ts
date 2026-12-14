@@ -40,6 +40,9 @@ export class RestaurantTable {
   @Prop({ type: Types.ObjectId, default: null }) openOrderId!: Types.ObjectId | null;
   @Prop({ type: Types.ObjectId, default: null }) openBillId!: Types.ObjectId | null;
   @Prop({ type: Date, default: null }) openedAt!: Date | null;
+  /** Personas en la mesa y total corriente del pedido/cuenta (para el panel). Se limpian al liberar la mesa. */
+  @Prop({ type: Number, default: null }) guests!: number | null;
+  @Prop({ default: 0 }) totalCents!: number;
 }
 export const TableSchema = SchemaFactory.createForClass(RestaurantTable);
 export type TableDoc = HydratedDocument<RestaurantTable>;

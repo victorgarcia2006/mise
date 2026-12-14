@@ -13,6 +13,8 @@ export function toTable(t: any) {
     openOrderId: t.openOrderId ? id(t.openOrderId) : undefined,
     openBillId: t.openBillId ? id(t.openBillId) : undefined,
     openedAt: iso(t.openedAt),
+    guests: t.status === 'free' ? undefined : (t.guests ?? undefined),
+    totalCents: t.status === 'free' ? undefined : (t.totalCents ?? 0),
   };
 }
 
@@ -109,12 +111,12 @@ export function toQr(p: any) {
 export function toDifference(d: any) {
   return {
     id: id(d._id),
-    kind: d.kind,
+    type: d.kind,
     billId: d.billId ? id(d.billId) : undefined,
     paymentId: d.paymentId ? id(d.paymentId) : undefined,
-    transactionId: d.transactionId ?? undefined,
-    amountCents: d.amountCents ?? undefined,
-    note: d.note ?? undefined,
+    peyTransactionId: d.transactionId ?? undefined,
+    receivedCents: d.amountCents ?? undefined,
+    note: d.note ?? '',
     resolved: d.resolved,
     createdAt: iso(d.createdAt),
   };

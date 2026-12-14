@@ -94,12 +94,15 @@ describe('recorrido: mesa → comanda → cuenta', () => {
     const r = await request(http).post(`/api/v1/orders/${orderId}/lines`).set(auth()).send({ menuItemId: arrachera().id, quantity: 1 }).expect(201);
     expect(r.body.lines).toHaveLength(1);
     expect(r.body.lines[0].quantity).toBe(2);
-    expect(r.body.subtotalCents).toBe(3600);
+    expect(r.body.subtotalCents).toBe(2400);
     lineId = r.body.lines[0].id;
     // otro comentario = otra línea
     const c = await request(http).post(`/api/v1/orders/${orderId}/lines`).set(auth()).send({ menuItemId: arrachera().id, quantity: 1, comment: 'sin cebolla' }).expect(201);
     expect(c.body.lines).toHaveLength(2);
-    expect(c.body.subtotalCents).toBe(5400);
+    expect(c.body.subtotalCents).toBe(3600);
+    // La mesa lleva personas y total corriente para el panel del administrador.
+    const mesa = (await request(http).get('/api/v1/tables').set(auth())).body.find((x: { id: string }) => x.id === tableId);
+    expect(mesa).toMatchObject({ status: 'occupied', guests: 2, totalCents: 3600 });
   });
 
   it('valida cantidades, campos extra y ids', async () => {
@@ -159,8 +162,8 @@ describe('recorrido: mesa → comanda → cuenta', () => {
   it('pide la cuenta: congela el pedido, calcula el total y pone la mesa en "billing"', async () => {
     const b = await request(http).post(`/api/v1/orders/${orderId}/bill`).set(auth()).expect(201);
     billId = b.body.id;
-    // arrachera 1 x 1800 + jamaica 2 x 1000 + flan 1 x 1800
-    expect(b.body).toMatchObject({ number: 1, tableNumber: 1, status: 'open', totalCents: 1800 + 2000 + 1800 });
+    // arrachera 1 x 1200 + jamaica 2 x 500 + flan 1 x 900
+    expect(b.body).toMatchObject({ number: 1, tableNumber: 1, status: 'open', totalCents: 1200 + 1000 + 900 });
     expect(b.body.lines).toHaveLength(3);
     expect(b.body.lines.reduce((s: number, l: { totalCents: number }) => s + l.totalCents, 0)).toBe(b.body.totalCents);
     // idempotente

@@ -5,9 +5,9 @@ Agente de inteligencia artificial para restaurantes pequeños. Este repositorio 
 ## Estructura
 
 ```
-apps/api           NestJS + MongoDB            (pendiente)
-apps/tablet        Flutter, Android + Web      (pendiente)
-apps/admin         Next.js + Tailwind          (pendiente)
+apps/api           NestJS + MongoDB            (REST, Socket.IO, cobro CoDi, /admin/*)
+apps/tablet        Flutter, Android + Web      (mesero, pedido, cobro con animación)
+apps/admin         Next.js (App Router)        (panel, comandas, mesas, pagos, cierre, pantalla dividida)
 apps/print-agent   solo si hace falta          (pendiente)
 packages/brand     logo SVG y tokens           (listo)
 docs/              contrato de API, decisiones, declaración de componentes, assets de marca
@@ -41,3 +41,13 @@ npm test                              # pruebas (usa la base mise_test)
 cd ../tablet
 flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://localhost:3000
 ```
+
+### Mise Admin
+```powershell
+cd apps/admin
+npm install
+npm run dev        # http://localhost:3001  (usa NEXT_PUBLIC_API_URL, por defecto http://localhost:3000)
+npm test           # formato de dinero y fechas
+npm run typecheck; npm run build
+```
+Entra con el usuario `admin` y la `ADMIN_PASSWORD` del `.env` de la API. La API debe incluir `http://localhost:3001` en `CORS_ORIGINS`. `/vista-dividida` pone la tablet web (`NEXT_PUBLIC_TABLET_URL`, por defecto `http://localhost:8081`) junto al panel en vivo.

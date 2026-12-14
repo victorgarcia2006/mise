@@ -28,8 +28,16 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     void socket.join('restaurant');
   }
 
+  private listeners: (() => void)[] = [];
+
+  /** Avisa a quien lo pida (el resumen del admin) cuando cambia algo que lo afecta. */
+  onChange(fn: () => void) {
+    this.listeners.push(fn);
+  }
+
   /** Sobre del contrato: `{ at, data }`. */
   emit(event: string, data: unknown) {
     this.server?.to('restaurant').emit(event, { at: new Date().toISOString(), data });
+    if (event !== 'summary.updated' && /^(payment\.paid|ticket\.|table\.updated)/.test(event)) for (const fn of this.listeners) fn();
   }
 }

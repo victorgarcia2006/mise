@@ -13,41 +13,41 @@ export const SEED_MENU: { category: string; items: { name: string; description: 
   {
     category: 'Tacos',
     items: [
-      { name: 'Taco de arrachera', description: 'Arrachera a las brasas, cebolla y cilantro', priceCents: 1800 },
-      { name: 'Taco al pastor', description: 'Con piña y salsa roja', priceCents: 1200 },
-      { name: 'Taco de chorizo', description: 'Chorizo de la casa y salsa verde', priceCents: 1200 },
+      { name: 'Taco de arrachera', description: 'Arrachera a las brasas, cebolla y cilantro', priceCents: 1200 },
+      { name: 'Taco al pastor', description: 'Con piña y salsa roja', priceCents: 900 },
+      { name: 'Taco de chorizo', description: 'Chorizo de la casa y salsa verde', priceCents: 900 },
     ],
   },
   {
     category: 'Antojitos',
     items: [
-      { name: 'Gordita de cuajada', description: 'Maíz azul, cuajada y salsa de chile pasilla', priceCents: 1500 },
-      { name: 'Quesadilla de queso', description: 'Tortilla de harina, queso Oaxaca', priceCents: 2000 },
-      { name: 'Tostada de tinga', description: 'Tinga de pollo, crema y lechuga', priceCents: 1400 },
+      { name: 'Gordita de cuajada', description: 'Maíz azul, cuajada y salsa de chile pasilla', priceCents: 900 },
+      { name: 'Quesadilla de queso', description: 'Tortilla de harina, queso Oaxaca', priceCents: 1100 },
+      { name: 'Tostada de tinga', description: 'Tinga de pollo, crema y lechuga', priceCents: 700 },
     ],
   },
   {
     category: 'Platos fuertes',
     items: [
-      { name: 'Enchiladas mineras', description: 'Salsa de chile guajillo, papa, zanahoria y queso fresco', priceCents: 3200 },
-      { name: 'Asado de boda', description: 'Cerdo en salsa de chile colorado, con arroz', priceCents: 3800 },
-      { name: 'Chilaquiles verdes', description: 'Con pollo, crema y cebolla', priceCents: 3000 },
-      { name: 'Pozole rojo', description: 'Maíz cacahuazintle, cerdo y orégano', priceCents: 3200 },
+      { name: 'Enchiladas mineras', description: 'Salsa de chile guajillo, papa, zanahoria y queso fresco', priceCents: 1800 },
+      { name: 'Asado de boda', description: 'Cerdo en salsa de chile colorado, con arroz', priceCents: 2000 },
+      { name: 'Chilaquiles verdes', description: 'Con pollo, crema y cebolla', priceCents: 1600 },
+      { name: 'Pozole rojo', description: 'Maíz cacahuazintle, cerdo y orégano', priceCents: 1800 },
     ],
   },
   {
     category: 'Bebidas',
     items: [
-      { name: 'Agua de jamaica', description: 'Vaso grande', priceCents: 1000 },
-      { name: 'Agua de horchata', description: 'Vaso grande', priceCents: 1000 },
-      { name: 'Café de olla', description: 'Con canela y piloncillo', priceCents: 1200 },
+      { name: 'Agua de jamaica', description: 'Vaso grande', priceCents: 500 },
+      { name: 'Agua de horchata', description: 'Vaso grande', priceCents: 500 },
+      { name: 'Café de olla', description: 'Con canela y piloncillo', priceCents: 600 },
     ],
   },
   {
     category: 'Postres',
     items: [
-      { name: 'Flan casero', description: 'Con caramelo', priceCents: 1800 },
-      { name: 'Buñuelos', description: 'Con miel de piloncillo', priceCents: 1500 },
+      { name: 'Flan casero', description: 'Con caramelo', priceCents: 900 },
+      { name: 'Buñuelos', description: 'Con miel de piloncillo', priceCents: 700 },
     ],
   },
 ];

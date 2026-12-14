@@ -60,6 +60,33 @@ double changed(Uint8List a, Uint8List b) {
   return n / (a.length / 4);
 }
 
+const _w = 560; // lado del fotograma: tarjeta + margen del arnés
+
+/// Píxeles naranja/durazno (restos de mosaicos) en el fotograma.
+int orangePixels(Uint8List raw) {
+  var n = 0;
+  for (var i = 0; i < raw.length; i += 4) {
+    if (raw[i] > 200 && raw[i + 1] < 170 && raw[i + 2] < 120) n++;
+  }
+  return n;
+}
+
+/// Caja de los píxeles verdes (la palomita): (minX, minY, maxX, maxY), o null si no hay.
+List<int>? greenBox(Uint8List raw) {
+  int? x0, y0, x1, y1;
+  for (var i = 0; i < raw.length; i += 4) {
+    if (raw[i + 1] > raw[i] + 30 && raw[i + 1] > raw[i + 2] + 20) {
+      final p = i ~/ 4;
+      final x = p % _w, y = p ~/ _w;
+      x0 = x0 == null ? x : (x < x0 ? x : x0);
+      y0 = y0 == null ? y : (y < y0 ? y : y0);
+      x1 = x1 == null ? x : (x > x1 ? x : x1);
+      y1 = y1 == null ? y : (y > y1 ? y : y1);
+    }
+  }
+  return x0 == null ? null : [x0, y0!, x1!, y1!];
+}
+
 void main() {
   testWidgets('fotogramas de la animación QR → logo → palomita (todos distintos entre sí)', (t) async {
     Directory(outDir).createSync(recursive: true);
@@ -102,6 +129,14 @@ void main() {
     for (var i = 1; i < frames.length - 1; i++) {
       expect(changed(frames[i - 1], frames[i]), greaterThan(0.002), reason: 'fotogramas ${times[i - 1]} s y ${times[i]} s casi idénticos');
     }
+    // Desde 1.9 s ya no quedan restos de mosaicos junto a la palomita.
+    for (var i = 0; i < times.length; i++) {
+      if (times[i] >= 1.9) expect(orangePixels(frames[i]), lessThan(30), reason: 'restos de mosaicos en t = ${times[i]} s');
+    }
+    // La palomita final queda centrada en el marco (±4 px de ${_w}).
+    final box = greenBox(frames.last)!;
+    expect(((box[0] + box[2]) / 2 - _w / 2).abs(), lessThan(4), reason: 'palomita descentrada en x: $box');
+    expect(((box[1] + box[3]) / 2 - _w / 2).abs(), lessThan(4), reason: 'palomita descentrada en y: $box');
     await t.pumpAndSettle();
   });
 

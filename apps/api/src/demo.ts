@@ -8,7 +8,8 @@ import { AppError } from './common/errors';
 import { config } from './config';
 import { toTable } from './mappers';
 import { RealtimeGateway } from './realtime';
-import { Bill, Counter, KitchenTicket, Order, RestaurantTable } from './schemas';
+import { Bill, Counter, KitchenTicket, MenuItem, Order, RestaurantTable } from './schemas';
+import { SEED_MENU } from './seed';
 
 function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -24,6 +25,7 @@ export class DemoService {
     @InjectModel(Bill.name) private readonly bills: Model<Bill>,
     @InjectModel(Counter.name) private readonly counters: Model<Counter>,
     @InjectModel(RestaurantTable.name) private readonly tables: Model<RestaurantTable>,
+    @InjectModel(MenuItem.name) private readonly menu: Model<MenuItem>,
     private readonly rt: RealtimeGateway,
   ) {}
 
@@ -35,8 +37,10 @@ export class DemoService {
     await this.bills.deleteMany({ status: { $nin: ['paying', 'paid'] } });
     await this.tickets.deleteMany({ orderId: { $nin: keepOrders } });
     await this.orders.deleteMany({ _id: { $nin: keepOrders } });
-    await this.tables.updateMany({}, { $set: { status: 'free', openOrderId: null, openBillId: null, openedAt: null } });
+    await this.tables.updateMany({}, { $set: { status: 'free', openOrderId: null, openBillId: null, openedAt: null, guests: null, totalCents: 0 } });
     if (keep.length === 0) await this.counters.deleteMany({ _id: { $in: ['ticket', 'bill'] } });
+    // Los precios de la demo vuelven a los del seed (el tope de $50 depende de ellos).
+    for (const g of SEED_MENU) for (const it of g.items) await this.menu.updateOne({ name: it.name }, { $set: { priceCents: it.priceCents } });
     const tables = (await this.tables.find().sort({ number: 1 }).lean()).map(toTable);
     for (const t of tables) this.rt.emit('table.updated', t);
     return { ok: true, tables: tables.length, keptBills: keep.length };

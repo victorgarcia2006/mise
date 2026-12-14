@@ -1,0 +1,159 @@
+/* GENERADO por packages/brand/scripts/build-tokens.mjs desde tokens.json. No editar a mano. */
+:root {
+  /* paleta */
+  --mise-naranja: #E8580A;
+  --mise-naranja-rayas: #DC5008;
+  --mise-naranja-logo: #E55203;
+  --mise-naranja-mosaico: #F2722C;
+  --mise-durazno: #FE9C60;
+  --mise-durazno-claro: #FEAA6E;
+  --mise-crema: #FEF4E6;
+  --mise-crema-logo: #FEEEDC;
+  --mise-cafe-oscuro: #2C1A12;
+  --mise-naranja-texto: #BF4607;
+  --mise-superficie-alta: #FFFAF2;
+  --mise-cafe-elevado: #3D2A20;
+  --mise-cafe-suave: #6B4F40;
+  --mise-borde-suave: #E9D5BC;
+  --mise-borde-fuerte: #9A7B5C;
+  --mise-exito: #256B42;
+  --mise-exito-fondo: #E4F2E9;
+  --mise-aviso: #8A5A00;
+  --mise-aviso-fondo: #FBEBC8;
+  --mise-error: #A8201A;
+  --mise-error-fondo: #FBE1DE;
+  --mise-info: #235E80;
+  --mise-info-fondo: #DFEEF6;
+  /* semánticos (cambia el significado aquí, no los hex) */
+  --mise-fondo-app: var(--mise-crema);
+  --mise-superficie: var(--mise-superficie-alta);
+  --mise-superficie-marco: var(--mise-crema-logo);
+  --mise-superficie-oscura: var(--mise-cafe-oscuro);
+  --mise-superficie-oscura-alta: var(--mise-cafe-elevado);
+  --mise-texto: var(--mise-cafe-oscuro);
+  --mise-texto-suave: var(--mise-cafe-suave);
+  --mise-texto-sobre-oscuro: var(--mise-crema);
+  --mise-accion: var(--mise-naranja);
+  --mise-accion-presionada: var(--mise-naranja-mosaico);
+  --mise-texto-sobre-accion: var(--mise-cafe-oscuro);
+  --mise-texto-sobre-accion-grande: var(--mise-crema);
+  --mise-enlace: var(--mise-naranja-texto);
+  --mise-acento-suave: var(--mise-durazno);
+  --mise-resaltado: var(--mise-durazno-claro);
+  --mise-mosaico-decorativo: var(--mise-naranja-mosaico);
+  --mise-borde: var(--mise-borde-suave);
+  --mise-borde-control: var(--mise-borde-fuerte);
+  --mise-foco: var(--mise-cafe-oscuro);
+  --mise-estado-exito: var(--mise-exito);
+  --mise-estado-exito-fondo: var(--mise-exito-fondo);
+  --mise-estado-aviso: var(--mise-aviso);
+  --mise-estado-aviso-fondo: var(--mise-aviso-fondo);
+  --mise-estado-error: var(--mise-error);
+  --mise-estado-error-fondo: var(--mise-error-fondo);
+  --mise-estado-info: var(--mise-info);
+  --mise-estado-info-fondo: var(--mise-info-fondo);
+  /* espaciado */
+  --mise-space-0: 0px;
+  --mise-space-1: 2px;
+  --mise-space-2: 4px;
+  --mise-space-3: 8px;
+  --mise-space-4: 12px;
+  --mise-space-5: 16px;
+  --mise-space-6: 20px;
+  --mise-space-7: 24px;
+  --mise-space-8: 32px;
+  --mise-space-9: 40px;
+  --mise-space-10: 48px;
+  --mise-space-11: 64px;
+  --mise-space-12: 80px;
+  /* radios */
+  --mise-radius-sm: 8px;
+  --mise-radius-md: 14px;
+  --mise-radius-lg: 22px;
+  --mise-radius-xl: 32px;
+  --mise-radius-pill: 999px;
+  --mise-radius-mosaico-ratio: 0.124;
+  --mise-radius-marco-ratio: 0.115;
+  /* tamaños */
+  --mise-size-touch-min: 48px;
+  --mise-size-control-alto: 56px;
+  --mise-size-icono: 24px;
+  --mise-size-logo-barra: 40px;
+  /* elevación */
+  --mise-shadow-sm: 0px 1px 3px 0px rgb(44 26 18 / 0.1);
+  --mise-shadow-md: 0px 4px 12px 0px rgb(44 26 18 / 0.12);
+  --mise-shadow-lg: 0px 12px 32px -4px rgb(44 26 18 / 0.16);
+  /* movimiento */
+  --mise-duration-instant: 100ms;
+  --mise-duration-fast: 150ms;
+  --mise-duration-base: 220ms;
+  --mise-duration-slow: 350ms;
+  --mise-duration-pago-qr-a-logo: 1000ms;
+  --mise-duration-pago-asentamiento: 400ms;
+  --mise-duration-pago-logo-a-palomita: 1100ms;
+  --mise-duration-pago-total: 2700ms;
+  --mise-duration-reducido: 120ms;
+  --mise-ease-estandar: cubic-bezier(0.16, 1, 0.3, 1);
+  --mise-ease-entrada: cubic-bezier(0, 0, 0.2, 1);
+  --mise-ease-salida: cubic-bezier(0.4, 0, 1, 1);
+  --mise-stagger: 12ms;
+  /* tipografía */
+  --mise-font-display: "Marcellus", Georgia, serif;
+  --mise-font-text: "Source Sans 3", system-ui, sans-serif;
+  --mise-type-caption-size: 0.75rem;
+  --mise-type-caption-line: 1rem;
+  --mise-type-caption-weight: 400;
+  --mise-type-caption-family: var(--mise-font-text);
+  --mise-type-label-size: 0.875rem;
+  --mise-type-label-line: 1.25rem;
+  --mise-type-label-weight: 500;
+  --mise-type-label-family: var(--mise-font-text);
+  --mise-type-body-size: 1rem;
+  --mise-type-body-line: 1.5rem;
+  --mise-type-body-weight: 400;
+  --mise-type-body-family: var(--mise-font-text);
+  --mise-type-body-large-size: 1.125rem;
+  --mise-type-body-large-line: 1.625rem;
+  --mise-type-body-large-weight: 400;
+  --mise-type-body-large-family: var(--mise-font-text);
+  --mise-type-title-size: 1.375rem;
+  --mise-type-title-line: 1.75rem;
+  --mise-type-title-weight: 400;
+  --mise-type-title-family: var(--mise-font-display);
+  --mise-type-headline-size: 1.75rem;
+  --mise-type-headline-line: 2.125rem;
+  --mise-type-headline-weight: 400;
+  --mise-type-headline-family: var(--mise-font-display);
+  --mise-type-display-size: 2.5rem;
+  --mise-type-display-line: 2.875rem;
+  --mise-type-display-weight: 400;
+  --mise-type-display-family: var(--mise-font-display);
+  --mise-type-figure-size: 1.125rem;
+  --mise-type-figure-line: 1.5rem;
+  --mise-type-figure-weight: 500;
+  --mise-type-figure-family: var(--mise-font-text);
+  --mise-type-figure-features: "tnum" 1, "lnum" 1;
+  --mise-type-figure-large-size: 2rem;
+  --mise-type-figure-large-line: 2.375rem;
+  --mise-type-figure-large-weight: 600;
+  --mise-type-figure-large-family: var(--mise-font-text);
+  --mise-type-figure-large-features: "tnum" 1, "lnum" 1;
+  /* puntos de quiebre (referencia; las media queries no aceptan var()) */
+  --mise-bp-tablet: 1280px;
+  --mise-bp-admin: 1440px;
+}
+
+/* "Reducir movimiento": la secuencia del cobro cae a un desvanecimiento corto. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mise-duration-instant: var(--mise-duration-reducido);
+    --mise-duration-fast: var(--mise-duration-reducido);
+    --mise-duration-base: var(--mise-duration-reducido);
+    --mise-duration-slow: var(--mise-duration-reducido);
+    --mise-duration-pago-qr-a-logo: var(--mise-duration-reducido);
+    --mise-duration-pago-asentamiento: var(--mise-duration-reducido);
+    --mise-duration-pago-logo-a-palomita: var(--mise-duration-reducido);
+    --mise-duration-pago-total: var(--mise-duration-reducido);
+    --mise-stagger: 0ms;
+  }
+}

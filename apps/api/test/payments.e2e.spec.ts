@@ -77,7 +77,7 @@ afterAll(async () => {
 
 // ---------- ayudas ----------
 let nextTable = 0;
-/** Mesa nueva con un pedido enviado y su cuenta. Por defecto: 2 tacos al pastor + 1 jamaica = $34.00. */
+/** Mesa nueva con un pedido enviado y su cuenta. Por defecto: 2 tacos al pastor + 1 jamaica = $23.00. */
 async function makeBill(items: [string, number][] = [['Taco al pastor', 2], ['Agua de jamaica', 1]]) {
   const menu = (await request(http).get('/api/v1/menu').set(auth())).body.categories.flatMap((c: any) => c.items);
   const tables = (await request(http).get('/api/v1/tables').set(auth())).body;
@@ -119,14 +119,14 @@ describe('crear el cobro CoDi', () => {
     const r = await payCodi(bill.id).expect(201);
     expect(pey.calls).toHaveLength(1);
     const c = pey.calls[0];
-    expect(c.amountPesos).toBe(34);
+    expect(c.amountPesos).toBe(23);
     expect(c.concept).toBe(`Mise Mesa 1 Cuenta ${bill.number}`.slice(0, 40));
     expect(c.concept.length).toBeLessThanOrEqual(40);
     expect(c.numRef).toMatch(/^[0-9]{1,7}$/);
     expect(c.expiration).toBe(600);
     expect(c.metadata).toMatchObject({ billId: bill.id, paymentId: r.body.payment.id, tableNumber: 1 });
-    expect(r.body.payment).toMatchObject({ status: 'pending', amountCents: 3400, method: 'codi_qr' });
-    expect(r.body.qr).toMatchObject({ amountCents: 3400, qrString: expect.any(String) });
+    expect(r.body.payment).toMatchObject({ status: 'pending', amountCents: 2300, method: 'codi_qr' });
+    expect(r.body.qr).toMatchObject({ amountCents: 2300, qrString: expect.any(String) });
     expect(new Date(r.body.qr.expiresAt).getTime() - Date.now()).toBeGreaterThan(590_000);
     expect((await billState(bill.id)).status).toBe('paying');
     expect((await tableState(tableId)).status).toBe('paying');
@@ -179,18 +179,18 @@ describe('crear el cobro CoDi', () => {
     expect(pey.calls).toHaveLength(1);
   });
 
-  it('tope de $50: una cuenta de $64 da 422 y NUNCA llega a pey', async () => {
-    const { bill } = await makeBill([['Taco de arrachera', 3], ['Agua de jamaica', 1]]);
-    expect(bill.totalCents).toBe(6400);
+  it('tope de $50: una cuenta de $68 da 422 y NUNCA llega a pey', async () => {
+    const { bill } = await makeBill([['Taco de arrachera', 4], ['Asado de boda', 1]]);
+    expect(bill.totalCents).toBe(6800);
     const r = await payCodi(bill.id).expect(422);
-    expect(r.body.error).toMatchObject({ code: 'AMOUNT_OVER_LIMIT', limitCents: 5000, amountCents: 6400 });
+    expect(r.body.error).toMatchObject({ code: 'AMOUNT_OVER_LIMIT', limitCents: 5000, amountCents: 6800 });
     expect(pey.calls).toHaveLength(0);
     expect((await billState(bill.id)).status).toBe('open');
   });
 
   it('justo en el tope ($50.00) sí se cobra', async () => {
-    // 2 × 18 + 2 × 10 = 56 no sirve; 1 × 18 + 1 × 12 + 2 × 10 = 50.00
-    const { bill } = await makeBill([['Taco de arrachera', 1], ['Taco al pastor', 1], ['Agua de jamaica', 2]]);
+    // 2 asados × 20 + 2 aguas × 5 = 50.00
+    const { bill } = await makeBill([['Asado de boda', 2], ['Agua de jamaica', 2]]);
     expect(bill.totalCents).toBe(5000);
     await payCodi(bill.id).expect(201);
     expect(pey.calls[0].amountPesos).toBe(50);
@@ -265,7 +265,7 @@ describe('webhook: verificación de firma', () => {
   it('cuerpo alterado después de firmar → 401', async () => {
     const { bill } = await makeBill();
     const p = await startPayment(bill.id);
-    await sendHook(signed(paidPayload(p), { mutate: (s) => s.replace(`"amount":34`, `"amount":1`) })).expect(401);
+    await sendHook(signed(paidPayload(p), { mutate: (s) => s.replace(`"amount":23`, `"amount":1`) })).expect(401);
     expect((await billState(bill.id)).status).toBe('paying');
   });
 
@@ -316,8 +316,8 @@ describe('webhook: idempotencia', () => {
     const p = await startPayment(bill.id);
     const tx = `tx_${randomUUID()}`;
     const results = await Promise.all([
-      svc.processPaid({ source: 'webhook', peyQrId: p.peyQrId, transactionId: tx, amountCents: 3400, paidAt: new Date() }),
-      svc.processPaid({ source: 'poll', peyQrId: p.peyQrId, transactionId: tx, amountCents: 3400, paidAt: new Date() }),
+      svc.processPaid({ source: 'webhook', peyQrId: p.peyQrId, transactionId: tx, amountCents: 2300, paidAt: new Date() }),
+      svc.processPaid({ source: 'poll', peyQrId: p.peyQrId, transactionId: tx, amountCents: 2300, paidAt: new Date() }),
     ]);
     expect(results.filter((r) => r === 'paid')).toHaveLength(1);
     expect(await m.diff.countDocuments({ kind: 'duplicate_payment' })).toBe(0);
@@ -403,7 +403,7 @@ describe('estados del cobro y conciliación', () => {
     await sendHook(signed(paidPayload(fresh))).expect(200);
     const d = await m.diff.find({ kind: 'duplicate_payment' });
     expect(d).toHaveLength(1);
-    expect(d[0].amountCents).toBe(3400);
+    expect(d[0].amountCents).toBe(2300);
     expect((await billState(bill.id)).status).toBe('paid');
   });
 
@@ -414,7 +414,7 @@ describe('estados del cobro y conciliación', () => {
     await sendHook(signed(paidPayload(p, { tx: 'tx_segundo_pago' }))).expect(200);
     const diffs = await m.diff.find();
     expect(diffs).toHaveLength(1);
-    expect(diffs[0]).toMatchObject({ kind: 'duplicate_payment', transactionId: 'tx_segundo_pago', amountCents: 3400 });
+    expect(diffs[0]).toMatchObject({ kind: 'duplicate_payment', transactionId: 'tx_segundo_pago', amountCents: 2300 });
     expect((await m.payment.findById(p.id)).duplicates.map((d: any) => d.peyTransactionId)).toEqual(['tx_segundo_pago']);
     expect((await billState(bill.id)).status).toBe('paid');
     expect((await tableState(tableId)).status).toBe('free');
@@ -458,7 +458,7 @@ describe('estados del cobro y conciliación', () => {
     const p = await startPayment(bill.id);
     await svc.tick(); // aún no han pasado 10 s: no consulta
     expect((await billState(bill.id)).status).toBe('paying');
-    pey.paid[p.peyQrId] = [{ id: 'tx_poll_1', status: 'PAID', amountPesos: 34, datePaid: Math.floor(Date.now() / 1000) }];
+    pey.paid[p.peyQrId] = [{ id: 'tx_poll_1', status: 'PAID', amountPesos: 23, datePaid: Math.floor(Date.now() / 1000) }];
     await m.payment.updateOne({ _id: p.id }, { $set: { createdAt: new Date(Date.now() - 20_000) } }, { timestamps: false, overwriteImmutable: true });
     await svc.tick();
     expect((await billState(bill.id)).status).toBe('paid');

@@ -62,6 +62,8 @@ interface Table {
   status: 'free' | 'occupied' | 'billing' | 'paying';   // derivado de su cuenta/pedido abiertos
   openOrderId?: string; openBillId?: string;
   openedAt?: Iso;
+  guests?: number;                                       // personas en la mesa; solo si no está libre
+  totalCents?: Cents;                                    // total corriente del pedido/cuenta; solo si no está libre
 }
 
 interface OrderLine {
@@ -191,10 +193,12 @@ interface CodiPaymentResponse {
 | `POST /print-jobs/:id/reprint` | Crea un nuevo `PrintJob` con el mismo contenido. |
 
 ### Admin (datos reales)
+Solo `role: 'admin'` (`403 FORBIDDEN` para el mesero demo).
+
 | Método y ruta | Respuesta |
 |---|---|
 | `GET /admin/summary?date=YYYY-MM-DD` | `{ date, codiSalesCents, paymentsCount, openTables, kitchenTickets: { pending, preparing, ready }, avgTicketCents }` (la fecha se interpreta en `America/Mexico_City`) |
-| `GET /admin/payments?from=&to=&status=&cursor=` | `{ items: Payment[] (con tableNumber, billNumber), nextCursor }` |
+| `GET /admin/payments?from=&to=&status=&cursor=&limit=` | `{ items: (Payment & { tableNumber, billNumber, createdAt })[], nextCursor: string \| null }`. `from`/`to` aceptan `AAAA-MM-DD` (día de CDMX) o fecha-hora ISO; `status` acepta varios separados por coma; `limit` 1–100 (50 por defecto). Del más reciente al más antiguo. |
 | `GET /admin/closing?date=` | `{ date, codiPaidCents, closedBillsCents, differences: Difference[] }` |
 
 ```ts

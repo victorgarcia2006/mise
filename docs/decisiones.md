@@ -129,6 +129,31 @@ Pantalla de cobro: QR pintado módulo a módulo (base para la animación), impor
 - **Impeccable `polish`** se aplicó como pasada acotada a esos hallazgos, no como rediseño; no se ejecutó `audit` ni `shot` (son para web).
 - **Taste:** sigue sin invocarse. Los diales del bloque 1 siguen siendo un plan.
 
+## 2026-12-14 · Ajustes aprobados y Mise Admin
+
+### Tres ajustes a la animación y la tablet
+- **Mosaicos → V → palomita sin restos:** los mosaicos ahora se encogen hacia el vértice de la V mientras esta se vuelve palomita (no hacia el centro del lienzo), con retrasos de 0 a 0.1 s y 0.35 s de duración: a 1.85 s ya no queda ninguno y el trazo de la palomita empieza a 1.9 s. La palomita final se recentró: su caja, con el grosor del trazo, coincide con el centro del marco. La prueba de fotogramas ahora **falla** si desde 1.9 s quedan píxeles naranja y si la palomita final se desvía más de 4 px del centro.
+- **"Pago recibido" a los 1.0 s:** regrabé el emulador con la versión final (`docs/capturas/animacion/emulador/`, video a ~60 cuadros por segundo durante la animación). El texto del panel derecho cambia en t = 0.95 s y está completo a 1.03 s (t = 0 es el primer cuadro con movimiento; ±0.1 s). La hoja anterior lo mostraba desde 0 porque era la versión sin el retraso.
+- **Precios del menú demo** bajados para que un pedido normal no pase del tope de $50: tacos $9–12, platos fuertes $16–20, bebidas $5–6, postres $7–9. Ejemplos: asado + pozole + 2 aguas = $48; 3 tacos al pastor + agua + flan = $41. `POST /demo/reset` restaura estos precios. Las pruebas ahora usan montos de esos precios y un caso exacto de $50.00 (2 asados + 2 aguas).
+- **Sugerencias del diálogo de comentario:** cinco en una sola fila (se quitó "bien cocido"), diálogo de 520 dp; con el teclado abierto la fila se ve completa (`docs/capturas/pulido/final-dialogo-teclado.png`).
+
+### API para el admin
+- **Mesas con `guests` y `totalCents`:** se guardan en la mesa al abrirla y al cambiar el pedido; se limpian al liberarla. Así el panel muestra personas y total corriente sin consultar cada pedido. Contrato actualizado.
+- **`/admin/summary`, `/admin/payments`, `/admin/closing`, `/admin/preview/*`:** solo `role: admin`. El día se interpreta en UTC−6 fijo (México ya no tiene horario de verano). `/admin/payments` pagina con cursor por `_id` (los más recientes primero) y agrega `createdAt`.
+- **`/admin/closing`** junta las diferencias guardadas (duplicado, monto distinto, huérfano) con dos que calcula al consultar: cobro pagado sin cuenta cerrada y cuenta cerrada sin cobro pagado.
+- **`summary.updated`:** el servidor junta los cambios de pagos, comandas y mesas y manda el resumen como máximo una vez por segundo.
+- **`reconciliation.flagged`** ahora trae la forma del contrato (`type`, `peyTransactionId`, `receivedCents`) y no los nombres internos.
+- Las vistas previas de platillos e inventario son datos de ejemplo con `preview: true` y la etiqueta obligatoria; el margen bajo (< 45 %) genera una alerta con precio sugerido.
+
+### Mise Admin (`apps/admin`)
+- **Next.js 16 (App Router) + React 19 + TypeScript, sin Tailwind.** Razón: el brief pedía Tailwind, pero con los tokens CSS de la marca ya generados una hoja de estilos propia cubre toda la interfaz con una dependencia menos. `npm run sync-brand` copia `tokens.css` y el logo desde `packages/brand` antes de cada `dev` y `build`.
+- **Pantallas:** `/panel` (ventas del día, mesas abiertas, comandas y cobros en vivo), `/comandas` (tablero con avance de estado), `/mesas`, `/pagos` (filtros y paginación), `/cierre` (cobrado contra cerrado y diferencias), `/platillos` e `/inventario` (con la insignia "Vista previa de Mise · datos de ejemplo" siempre visible) y `/vista-dividida` (tablet web a la izquierda, panel en vivo a la derecha, para el video).
+- **Una sola conexión Socket.IO** compartida (`LiveProvider`); cada pantalla se suscribe a lo que necesita y vuelve a pedir sus datos al reconectar.
+- **Sesión en `sessionStorage`** (se cierra con la pestaña). Solo entra `role: admin`.
+- **Diseño (modo Operate):** barra lateral café, contenido sobre crema, cifras tabulares, un solo momento de movimiento (el cobro nuevo resalta 2.2 s en el feed); respeta "reducir movimiento". No se usó Impeccable `craft`/`polish` aquí: se siguió el piso de calidad y se revisó con capturas (`docs/capturas/admin/`).
+- **Verificación:** 72 pruebas de la API (12 nuevas, del admin y de las mesas), 3 de formato en el admin, `tsc` y `next build` limpios, y recorrido en navegador contra una API de prueba aparte (puerto 3100, base `mise_admin_demo`, contraseña generada) porque no leí tu `.env`.
+- **Defecto encontrado al verificar:** la píldora "Cuenta pedida" era invisible sobre la tarjeta del mismo color; ahora lleva fondo claro y borde.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|

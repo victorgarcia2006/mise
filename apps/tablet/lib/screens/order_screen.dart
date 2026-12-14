@@ -402,7 +402,8 @@ class _CommentDialog extends StatefulWidget {
 
 class _CommentDialogState extends State<_CommentDialog> {
   late final TextEditingController _c = TextEditingController(text: widget.line.comment ?? '');
-  static const _quick = ['sin cebolla', 'sin picante', 'poco picante', 'sin hielo', 'para llevar', 'bien cocido'];
+  // Cinco sugerencias que caben en una sola fila: con el teclado abierto no se corta una segunda fila.
+  static const _quick = ['sin cebolla', 'sin picante', 'poco picante', 'sin hielo', 'para llevar'];
 
   @override
   void dispose() {
@@ -425,7 +426,7 @@ class _CommentDialogState extends State<_CommentDialog> {
         insetPadding: const EdgeInsets.symmetric(horizontal: MiseSpace.s8, vertical: MiseSpace.s4),
         title: Text('Comentario para ${widget.line.name}'),
         content: SizedBox(
-          width: 460,
+          width: 520,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,9 +441,17 @@ class _CommentDialogState extends State<_CommentDialog> {
               ),
               const SizedBox(height: MiseSpace.s3),
               Wrap(
-                spacing: MiseSpace.s3,
-                runSpacing: MiseSpace.s3,
-                children: [for (final q in _quick) ActionChip(label: Text(q), onPressed: () => _add(q))],
+                spacing: MiseSpace.s2,
+                runSpacing: MiseSpace.s2,
+                children: [
+                  for (final q in _quick)
+                    ActionChip(
+                      label: Text(q),
+                      visualDensity: VisualDensity.compact,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: MiseSpace.s1),
+                      onPressed: () => _add(q),
+                    ),
+                ],
               ),
             ],
           ),

@@ -1,0 +1,14 @@
+t(s)  fotograma  t real  dif. con el anterior (%)
+0.0  33  0.00s  0.0
+0.2  45  0.20s  6.6
+0.5  63  0.50s  10.5
+0.8  81  0.80s  5.1
+1.0  93  1.00s  3.8
+1.3  111  1.30s  3.6
+1.6  129  1.60s  8.2
+1.9  147  1.90s  2.2
+2.2  165  2.20s  0.2
+2.5  183  2.50s  0.1
+2.7  189  2.60s  0.0
+3.2  190  3.15s  0.0
+Texto 'Pago recibido': primer cambio visible en t = 0.95 s, completo en t = 1.03 s (t = 0 es el primer cuadro con movimiento continuo; ±0.1 s). Antes de eso el panel derecho muestra solo el monto.

@@ -7,6 +7,7 @@ import { MenuController, HealthController, SettingsController, SettingsService, 
 import { JwtAuthGuard } from './common/auth';
 import { AllExceptionsFilter, RequestIdMiddleware } from './common/errors';
 import { config } from './config';
+import { AdminController, AdminService } from './admin';
 import { DemoController, DemoService } from './demo';
 import { KitchenController } from './kitchen';
 import { OrdersController, OrdersService } from './orders';
@@ -39,10 +40,10 @@ import { SeedService } from './seed';
     ]),
     JwtModule.register({ global: true, secret: config.jwtSecret, signOptions: { expiresIn: 60 * 60 * 12 } }),
   ],
-  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController, PaymentsController, WebhookController],
+  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController, PaymentsController, WebhookController, AdminController],
   providers: [
     PaymentsService, QrRateLimiter, { provide: PEY_CLIENT, useFactory: createPeyClient },
-    AuthService, OrdersService, SettingsService, DemoService, SeedService, RealtimeGateway,
+    AuthService, OrdersService, SettingsService, DemoService, SeedService, RealtimeGateway, AdminService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

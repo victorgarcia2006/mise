@@ -30,8 +30,8 @@ abstract final class LogoGeometry {
   static const List<Offset> vStroke = [Offset(477, 443), Offset(596, 556), Offset(715, 443)];
   static const double vStrokeWidth = 40;
 
-  /// La palomita final, centrada en el marco. Mismos tres puntos que la V para poder interpolarlos.
-  static const List<Offset> checkStroke = [Offset(398, 590), Offset(540, 732), Offset(800, 445)];
+  /// La palomita final: su caja (con el grosor del trazo) queda centrada en el marco, en (596, 596.5). Mismos tres puntos que la V para poder interpolarlos.
+  static const List<Offset> checkStroke = [Offset(395, 598), Offset(537, 740), Offset(797, 453)];
   static const double checkStrokeWidth = 66;
 
   /// Transformación del sistema del SVG a un lienzo cuadrado de lado [size].

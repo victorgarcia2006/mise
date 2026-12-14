@@ -21,3 +21,7 @@ Thumbs.db
 
 # motor de Impeccable (binario descargado, no se versiona)
 .tools/
+next-env.d.ts
+*.tsbuildinfo
+.test-out/
+apps/admin/AGENTS.md

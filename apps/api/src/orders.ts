@@ -59,9 +59,16 @@ export class OrdersService {
     return t;
   }
 
-  private publishOrder(o: OrderDoc) {
+  /** Publica el pedido y mantiene en la mesa el total corriente que ve el panel del administrador. */
+  private async publishOrder(o: OrderDoc) {
     const dto = toOrder(o);
     this.rt.emit('order.updated', dto);
+    const t = await this.tables.findOneAndUpdate(
+      { _id: o.tableId, openOrderId: o._id, totalCents: { $ne: dto.subtotalCents } },
+      { $set: { totalCents: dto.subtotalCents } },
+      { returnDocument: 'after' },
+    );
+    if (t) this.rt.emit('table.updated', toTable(t));
     return dto;
   }
 
@@ -73,7 +80,7 @@ export class OrdersService {
     // Atómico: solo la primera petición gana la mesa.
     const claimed = await this.tables.findOneAndUpdate(
       { _id: table._id, openOrderId: null },
-      { $set: { openOrderId: order._id, openBillId: null, status: 'occupied', openedAt: order.openedAt } },
+      { $set: { openOrderId: order._id, openBillId: null, status: 'occupied', openedAt: order.openedAt, guests: dto.guests ?? null, totalCents: 0 } },
       { returnDocument: 'after' },
     );
     if (!claimed) {
@@ -151,7 +158,7 @@ export class OrdersService {
     await o.save();
     const dto = toTicket(ticket);
     this.rt.emit('ticket.created', dto);
-    this.publishOrder(o);
+    await this.publishOrder(o);
     return { ticket: dto, printJobs: [] as unknown[] };
   }
 
@@ -190,7 +197,7 @@ export class OrdersService {
     await this.syncTable(o.tableId, { status: 'billing', openBillId: bill._id });
     const dto = toBill(bill);
     this.rt.emit('bill.updated', dto);
-    this.publishOrder(o);
+    await this.publishOrder(o);
     return dto;
   }
 
@@ -213,7 +220,7 @@ export class OrdersService {
     if (o) {
       o.billId = null;
       await o.save();
-      this.publishOrder(o);
+      await this.publishOrder(o);
     }
     await this.syncTable(b.tableId, { status: 'occupied', openBillId: null });
     const dto = toBill(b);

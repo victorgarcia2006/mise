@@ -90,6 +90,9 @@ abstract final class QrSeq {
   static const double qrToLogoEnd = 1.0;
   static const double settleEnd = 1.4;
   static const double total = 2.7;
+
+  /// Duración del encogimiento de cada mosaico; con el retraso máximo (0.1 s) terminan en 1.85 s, antes del trazo.
+  static const double tileShrink = 0.35;
 }
 
 class QrCell {
@@ -167,7 +170,7 @@ class QrCelebrationPlan {
       ..sort((a, b) => (tilePaths[b].getBounds().center - center).distance.compareTo((tilePaths[a].getBounds().center - center).distance));
     tileDelay = List.filled(tilePaths.length, 0);
     for (var k = 0; k < order.length; k++) {
-      tileDelay[order[k]] = 0.2 * k / (order.length - 1);
+      tileDelay[order[k]] = 0.1 * k / (order.length - 1);
     }
   }
 
@@ -273,19 +276,28 @@ class QrToCheckPainter extends CustomPainter {
       }
     }
 
-    // 3) Los mosaicos exactos del logo aparecen al fundirse las celdas, y luego se encogen al centro.
+    // Puntos de la V que se vuelve palomita (se usan también como destino de los mosaicos).
+    final morph = Curves.easeInOutCubic.transform(_seg(t, QrSeq.settleEnd + 0.05, QrSeq.settleEnd + 0.45));
+    final pts = [
+      for (var i = 0; i < 3; i++)
+        Offset.lerp(LogoGeometry.toCanvas(LogoGeometry.vStroke[i], s), LogoGeometry.toCanvas(LogoGeometry.checkStroke[i], s), morph)!
+    ];
+    final vertex = pts[1];
+
+    // 3) Los mosaicos exactos del logo aparecen al fundirse las celdas y se encogen hacia el vértice de la V
+    //    (que se mueve hacia la palomita). Terminan antes de que empiece el trazo: no quedan restos.
     final reveal = Curves.easeInOut.transform(_seg(t, 0.74, 0.98));
     if (reveal > 0) {
       for (var k = 0; k < plan.tilePaths.length; k++) {
-        final shrink = Curves.easeInCubic.transform(_seg(t, QrSeq.settleEnd + plan.tileDelay[k], QrSeq.settleEnd + plan.tileDelay[k] + 0.42));
+        final t0 = QrSeq.settleEnd + plan.tileDelay[k];
+        final shrink = Curves.easeInCubic.transform(_seg(t, t0, t0 + QrSeq.tileShrink));
         final scale = 1 - shrink;
         if (scale <= 0.002) continue;
-        // Al llegar al centro se desvanece, para que no se amontone bajo la palomita.
-        final fade = 1 - Curves.easeIn.transform(_seg(shrink, 0.45, 1.0));
+        final fade = 1 - Curves.easeIn.transform(_seg(shrink, 0.5, 1.0));
         canvas.save();
-        canvas.translate(center.dx, center.dy);
+        canvas.translate(vertex.dx, vertex.dy);
         canvas.scale(scale);
-        canvas.translate(-center.dx, -center.dy);
+        canvas.translate(-vertex.dx, -vertex.dy);
         canvas.drawPath(plan.tilePaths[k], Paint()..color = LogoGeometry.tiles[k].color.withValues(alpha: reveal * fade));
         canvas.restore();
       }
@@ -294,11 +306,6 @@ class QrToCheckPainter extends CustomPainter {
     // 4) La V del logo → palomita.
     final vIn = _seg(t, QrSeq.settleEnd, QrSeq.settleEnd + 0.15);
     if (vIn > 0) {
-      final morph = Curves.easeInOutCubic.transform(_seg(t, QrSeq.settleEnd + 0.05, QrSeq.settleEnd + 0.55));
-      final pts = [
-        for (var i = 0; i < 3; i++)
-          Offset.lerp(LogoGeometry.toCanvas(LogoGeometry.vStroke[i], s), LogoGeometry.toCanvas(LogoGeometry.checkStroke[i], s), morph)!
-      ];
       final full = Path()
         ..moveTo(pts[0].dx, pts[0].dy)
         ..lineTo(pts[1].dx, pts[1].dy)

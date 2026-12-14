@@ -301,7 +301,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.orders.updateOne({ _id: closed.orderId }, { $set: { status: 'closed', closedAt: ev.paidAt } });
     const table = await this.tables.findByIdAndUpdate(
       closed.tableId,
-      { $set: { status: 'free', openOrderId: null, openBillId: null, openedAt: null } },
+      { $set: { status: 'free', openOrderId: null, openBillId: null, openedAt: null, guests: null, totalCents: 0 } },
       { returnDocument: 'after' },
     );
 
