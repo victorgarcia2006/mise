@@ -1,0 +1,20 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+# builds
+.next/
+dist/
+build/
+.dart_tool/
+.flutter-plugins*
+*.apk
+*.aab
+# local tool state
+.impeccable/config.local.json
+.impeccable/live/
+.taste-skill/
+.playwright-mcp/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+{
+  "name": "@mise/brand",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Identidad de Mise: logo SVG y tokens (única fuente: tokens.json).",
+  "scripts": {
+    "build": "node scripts/build-tokens.mjs",
+    "check": "node scripts/build-tokens.mjs --check"
+  }
+}

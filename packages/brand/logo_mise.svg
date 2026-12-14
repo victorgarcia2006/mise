@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="41 41.25 1110.5 1110.5" role="img" aria-labelledby="mise-title">
+  <title id="mise-title">Mise</title>
+  <!-- Logo oficial de Mise trazado del PNG original. Sin fondo. Colores de paleta_mise.json: naranja_logo, durazno, crema_logo, cafe_oscuro. -->
+  <g id="marco">
+    <rect id="marco-fondo" x="41" y="41.25" width="1110.5" height="1110.5" rx="127.5" fill="#FEEEDC"/>
+    <rect id="marco-contorno" x="56.75" y="57" width="1079" height="1079" rx="111.75" fill="none" stroke="#2C1A12" stroke-width="31.5"/>
+  </g>
+  <g id="mosaicos">
+    <path id="mosaico-1-1" fill="#E55203" d="M155.5 123H374.5A36 36 0 0 1 410.5 159V378A36 36 0 0 1 374.5 414H155.5A36 36 0 0 1 119.5 378V159A36 36 0 0 1 155.5 123Z"/>
+    <path id="mosaico-1-2-chevron" fill="#E55203" d="M486.5 123H705.5A36 36 0 0 1 741.5 159V358.68A72 72 0 0 1 720.41 409.59L611.56 518.44A22 22 0 0 1 580.44 518.44L471.59 409.59A72 72 0 0 1 450.5 358.68V159A36 36 0 0 1 486.5 123Z"/>
+    <path id="mosaico-1-3" fill="#E55203" d="M817.5 123H1036.5A36 36 0 0 1 1072.5 159V378A36 36 0 0 1 1036.5 414H817.5A36 36 0 0 1 781.5 378V159A36 36 0 0 1 817.5 123Z"/>
+    <path id="mosaico-2-1" fill="#E55203" d="M155.5 454H374.5A36 36 0 0 1 410.5 490V709A36 36 0 0 1 374.5 745H155.5A36 36 0 0 1 119.5 709V490A36 36 0 0 1 155.5 454Z"/>
+    <path id="mosaico-2-2-muesca" fill="#E55203" d="M450.5 490.74A18.74 18.74 0 0 1 482.49 477.49L572.1 567.1A33.8 33.8 0 0 0 619.9 567.1L709.51 477.49A18.74 18.74 0 0 1 741.5 490.74V709A36 36 0 0 1 705.5 745H486.5A36 36 0 0 1 450.5 709Z"/>
+    <path id="mosaico-2-3-durazno" fill="#FE9C60" d="M817.5 454H1036.5A36 36 0 0 1 1072.5 490V709A36 36 0 0 1 1036.5 745H817.5A36 36 0 0 1 781.5 709V490A36 36 0 0 1 817.5 454Z"/>
+    <path id="mosaico-3-1" fill="#E55203" d="M155.5 785H374.5A36 36 0 0 1 410.5 821V1039.5A36 36 0 0 1 374.5 1075.5H155.5A36 36 0 0 1 119.5 1039.5V821A36 36 0 0 1 155.5 785Z"/>
+    <path id="mosaico-3-2-ancho" fill="#E55203" d="M486.5 785H1036.5A36 36 0 0 1 1072.5 821V1039.5A36 36 0 0 1 1036.5 1075.5H486.5A36 36 0 0 1 450.5 1039.5V821A36 36 0 0 1 486.5 785Z"/>
+  </g>
+</svg>

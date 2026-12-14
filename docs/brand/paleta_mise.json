@@ -1,0 +1,22 @@
+{
+  "nota": "Colores muestreados de la portada del PDF 'Mise - Proyecto Final' (3 dic 2026). Son la base; ajustar con Impeccable si hace falta y mantener contraste AA.",
+  "brand": {
+    "naranja": "#E8580A",
+    "naranja_rayas": "#DC5008",
+    "naranja_logo": "#E55203",
+    "naranja_mosaico": "#F2722C",
+    "durazno": "#FE9C60",
+    "durazno_claro": "#FEAA6E",
+    "crema": "#FEF4E6",
+    "crema_logo": "#FEEEDC",
+    "cafe_oscuro": "#2C1A12"
+  },
+  "uso_sugerido": {
+    "fondo_app": "crema",
+    "texto_principal": "cafe_oscuro",
+    "accion_primaria": "naranja",
+    "acento_suave": "durazno",
+    "superficies_oscuras": "cafe_oscuro"
+  },
+  "logo": "logo_mise_original.png es el logo oficial (alta resolucion, fondo casi blanco, no transparente). Trazar a SVG."
+}
