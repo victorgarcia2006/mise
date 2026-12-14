@@ -164,6 +164,12 @@ Pantalla de cobro: QR pintado módulo a módulo (base para la animación), impor
 - **Qué se imprime:** comanda al confirmar (`printKitchen`), ticket final al pagar (`printReceipt`) y la cuenta a pedido (`POST /bills/:id/print`, con el QR si hay cobro vigente). El job se crea en el backend con los bytes y una vista previa; **un fallo de impresión nunca rompe la comanda ni el cobro**. El agente que se conecta tarde recibe lo encolado en los últimos 15 minutos y descarta repetidos.
 - **Resultado de la prueba en hardware:** ver `docs/impresion.md`. En esta laptop la cola «POS 58» existe pero Windows no detecta ningún dispositivo de impresión USB (la cola está sin conexión); la verificación en papel quedó pendiente de conectar y encender la impresora.
 
+### Transporte A (tableta por USB host) — hay tableta física
+- **Canal nativo propio en Kotlin con `UsbManager`, sin paquete de terceros:** un plugin de USB para Flutter es una dependencia más que mantener y la lógica son ~120 líneas. Declarado en `docs/declaracion-componentes.md`.
+- **Una sola tableta imprime:** el trabajo lo toma quien tenga impresora conectada y el servidor en `usb_host`. Si no hay impresora, no responde (no marca `failed`), para que otra tableta o el agente puedan tomarlo. Al reconectar recoge lo de los últimos 15 minutos.
+- **`sent`, no `printed`:** por USB solo sabemos que la impresora aceptó los datos; no se consulta su estado (papel/tapa) con DLE EOT. Un bloque que no avanza en 8 s se reporta `failed`.
+- **Cuál usar (A o B):** se decide tras la prueba en papel (ver `docs/impresion.md`). Ambos conviven: el contrato elige por `printTransport` (`usb_host`, `agent` o `preview`).
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|

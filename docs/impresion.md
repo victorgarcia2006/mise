@@ -53,3 +53,18 @@ Verificado con la API real y la impresora desconectada: el agente recibió el tr
 ## Qué se manda
 - `docs/capturas/impresion/test-PC858.bin` (ticket de prueba, 25 582 bytes: `1b 40 1b 74 13` = reinicio + PC858, texto, dos imágenes `1d 76 30 00 30 00 …` de 384 puntos de ancho, avance `1b 64 06` al final). También `test-PC850.bin`, `test-ASCII.bin`, `kitchen-PC858.bin` (287 bytes, sin imágenes) y `bill-PC858.bin` (cuenta con QR).
 - `*.txt`: el texto y estilos línea por línea. `*-imagen1.png` (logo) y `*-imagen2.png` (QR): exactamente lo que se envía, reconstruido de los bytes.
+
+## Transporte A: la tableta imprime por USB (hecho, sin probar con la impresora)
+La tableta física habla directo con la impresora por USB host (cable OTG), sin laptop ni agente.
+
+- **Nativo (Kotlin, sin paquetes):** `apps/tablet/android/.../UsbPrinter.kt` usa `UsbManager`: busca dispositivos con una salida en bloque (clase 7 «impresora» primero), pide permiso, y manda los bytes en bloques de 4 KB con tiempo de espera de 8 s por bloque (sin papel o tapa abierta la impresora deja de aceptar datos y se reporta el error). El manifiesto declara `usb.host` como no obligatorio y un filtro de clase 7: al conectar la impresora Android ofrece abrir Mise y **recordar el permiso («siempre»)**, y así no vuelve a preguntar.
+- **Dart:** `lib/printing.dart` (`PrinterLink` es el `PrintTransport` de la tableta; `PrintCoordinator` recibe `print.job.created`). Imprime solo si el servidor tiene `printTransport = usb_host` y Android ve una impresora; confirma `sent` al terminar de enviar (la tableta no puede saber si el papel salió) o `failed` con el motivo. Sin impresora conectada **no responde nada** (otra tableta podría tenerla) y el trabajo sigue `queued`. Al iniciar sesión recoge lo encolado en los últimos 15 minutos. 8 pruebas en `test/printing_test.dart`.
+- **Pantalla:** en Mesas, el ícono de impresora (solo en Android) abre «Impresora»: lista lo que Android detecta, el interruptor «Imprimir en esta tableta» (cambia `printTransport` entre `usb_host` y `preview`), «Buscar» e «Imprimir prueba» (`docs/capturas/impresion/tableta-dialogo-impresora.png`).
+
+**Verificado en el emulador:** compila con el código nativo, el canal responde, el diálogo dice que no hay impresora, el interruptor cambia el transporte en el servidor y un trabajo de prueba queda `queued` sin confirmarse. **No verificado:** el envío real por USB (el emulador no tiene puertos USB); depende de cómo se presente la POS-58U a Android (interfaz de clase 7 o específica del fabricante; ambas se aceptan).
+
+### Para probar con la tableta
+1. Instala el APK (`apps/tablet/build/app/outputs/flutter-apk/app-debug.apk`, o recompílalo con `--dart-define=API_URL=<URL del backend>`).
+2. Conecta la impresora con el cable OTG y enciéndela. Android debe ofrecer abrir Mise: acepta y marca «siempre».
+3. Mesas → ícono de impresora: debe aparecer `POS-58 …` con su id USB. Activa «Imprimir en esta tableta» y toca «Imprimir prueba».
+4. Si no aparece nada, avísame el nombre/ID que muestra Android (Ajustes → dispositivos conectados) o la salida de `adb shell dumpsys usb`.

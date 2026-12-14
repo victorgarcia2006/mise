@@ -139,13 +139,27 @@ class Api {
   /// Solo si el servidor corre con PEY_SIMULATE=true; en cualquier otro caso responde 404.
   Future<void> simulatePay(String paymentId) async => _send('POST', '/dev/pay/$paymentId', body: <String, dynamic>{});
 
+  // ---- impresión ----
+  Future<String> printTransport() async => (await _send('GET', '/settings') as Json)['printTransport'] as String;
+
+  Future<void> setPrintTransport(String transport) async => _send('PATCH', '/settings', body: {'printTransport': transport});
+
+  Future<List<Json>> queuedPrintJobs() async =>
+      ((await _send('GET', '/print-jobs?status=queued') as List).cast<Map<String, dynamic>>()).where((j) => j['createdAt'] != null && DateTime.now().difference(DateTime.parse(j['createdAt'] as String)).inMinutes < 15).toList();
+
+  Future<void> ackPrintJob(String id, String status, String? error) async =>
+      _send('POST', '/print-jobs/$id/ack', body: {'status': status, 'error': ?error});
+
+  /// Ticket de prueba (logo, acentos y QR) para ver cómo sale en la impresora.
+  Future<void> printTest() async => _send('POST', '/print-jobs/test', body: <String, dynamic>{});
+
   // ---- tiempo real ----
   sio.Socket connectSocket(void Function(String event, Json data) onEvent) {
     final socket = sio.io(
       '$base/ws',
       sio.OptionBuilder().setTransports(['websocket']).setAuth({'token': token}).enableReconnection().build(),
     );
-    for (final e in const ['table.updated', 'order.updated', 'bill.updated', 'ticket.updated', 'payment.updated', 'payment.paid']) {
+    for (final e in const ['table.updated', 'order.updated', 'bill.updated', 'ticket.updated', 'payment.updated', 'payment.paid', 'print.job.created']) {
       socket.on(e, (msg) {
         if (msg is Map && msg['data'] is Map) onEvent(e, Map<String, dynamic>.from(msg['data'] as Map));
       });

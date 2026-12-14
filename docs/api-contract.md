@@ -284,7 +284,7 @@ pey no ofrece cancelar un QR. Por eso:
 ## 5. Impresión
 
 - Los `PrintJob` los crea el backend (`confirm` → comanda; pago confirmado → ticket final). Contienen los bytes ESC/POS y una `preview` para la demo web.
-- **Transporte A (Android USB host)**: la tablet recibe `print.job.created`, envía `escposBase64` a la impresora y llama `POST /print-jobs/:id/ack`.
+- **Transporte A (Android USB host)**: la tablet recibe `print.job.created` (solo actúa si `printTransport = 'usb_host'` y tiene una impresora USB conectada; si no, no responde y el trabajo sigue `queued`), envía `escposBase64` a la impresora y llama `POST /print-jobs/:id/ack` con `sent` (o `failed` + `error`). Al iniciar sesión pide `GET /print-jobs?status=queued` para recoger lo pendiente.
 - **Transporte B (Print Agent)**: servicio Node en la laptop; se conecta **hacia el backend** por Socket.IO en el namespace `/agent` con `AGENT_TOKEN`. Recibe `print.job` `{ job }` (también los `queued`/`failed` de los últimos 15 min al conectarse) y responde `print.ack` `{ jobId, status, error? }` con acuse `{ ok }`. Sin `AGENT_TOKEN` en el backend, el namespace rechaza a todos. Solo recibe trabajos si `printTransport = 'agent'`. Los tickets son de 58 mm (384 puntos, 32 columnas), sin corte (avance de papel), con la página de códigos `PRINT_CODE_PAGE` (PC858 por defecto; `ASCII` quita los acentos) y el logo y el QR como imágenes de 1 bit. La decisión A o B se toma tras la prueba de la impresora real y se anota en `docs/decisiones.md`.
 - En Flutter Web (demo pública) el transporte es `preview`: se muestra el ticket en pantalla y el job queda `printed` por simulación local, sin imprimir.
 

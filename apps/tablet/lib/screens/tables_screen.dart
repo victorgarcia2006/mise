@@ -3,7 +3,9 @@ import 'package:mise_brand/mise_tokens.dart';
 
 import '../models.dart';
 import '../state.dart';
+import '../printing.dart';
 import '../widgets/common.dart';
+import '../widgets/printer_dialog.dart';
 import 'order_screen.dart';
 
 class TablesScreen extends StatelessWidget {
@@ -49,6 +51,12 @@ class TablesScreen extends StatelessWidget {
                 child: Center(
                   child: Text('Sin conexión', style: MiseType.label.copyWith(color: MiseColors.durazno)),
                 ),
+              ),
+            if (UsbHostLink.available)
+              IconButton(
+                tooltip: 'Impresora',
+                onPressed: () => showPrinterDialog(context, state),
+                icon: Icon(state.printer.lastFailed ? Icons.print_disabled_outlined : Icons.print_outlined),
               ),
             Center(child: Text(state.userName ?? '', style: MiseType.body.copyWith(color: MiseSemantic.textoSobreOscuro))),
             const SizedBox(width: MiseSpace.s3),

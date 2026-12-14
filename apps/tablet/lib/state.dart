@@ -6,12 +6,21 @@ import 'package:socket_io_client/socket_io_client.dart' as sio;
 
 import 'api.dart';
 import 'models.dart';
+import 'printing.dart';
 
 /// Estado de la app del mesero. Una sola fuente: el servidor; aquí solo se refleja.
 class AppState extends ChangeNotifier {
-  AppState({Api? api}) : api = api ?? Api();
+  AppState({Api? api, PrinterLink? printer}) : api = api ?? Api() {
+    this.printer = PrintCoordinator(
+      link: printer ?? UsbHostLink(),
+      transport: () => this.api.printTransport(),
+      ack: (id, status, error) => this.api.ackPrintJob(id, status, error),
+      fetchQueued: () => this.api.queuedPrintJobs(),
+    )..addListener(notifyListeners);
+  }
 
   final Api api;
+  late final PrintCoordinator printer;
   sio.Socket? _socket;
 
   String? userName;
@@ -67,6 +76,7 @@ class AppState extends ChangeNotifier {
     userName = name;
     _socket = api.connectSocket(_onEvent);
     await refreshAll();
+    unawaited(printer.catchUp());
     return true;
   }
 
@@ -103,6 +113,9 @@ class AppState extends ChangeNotifier {
   // ---- tiempo real ----
   void _onEvent(String event, Json data) {
     switch (event) {
+      case 'print.job.created':
+        printer.onJob(data);
+        return;
       case 'table.updated':
         final t = TableInfo(data);
         final i = tables.indexWhere((x) => x.id == t.id);
@@ -331,6 +344,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    printer.dispose();
     _stopPayPoll();
     _socket?.dispose();
     super.dispose();
