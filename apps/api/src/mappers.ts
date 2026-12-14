@@ -1,0 +1,84 @@
+import { sumLines } from './common/money';
+
+/* Convierte documentos de Mongo a los objetos del contrato (docs/api-contract.md §2). */
+const id = (v: unknown) => String(v);
+const iso = (d?: Date | null) => (d ? new Date(d).toISOString() : undefined);
+
+export function toTable(t: any) {
+  return {
+    id: id(t._id),
+    number: t.number,
+    seats: t.seats,
+    status: t.status,
+    openOrderId: t.openOrderId ? id(t.openOrderId) : undefined,
+    openBillId: t.openBillId ? id(t.openBillId) : undefined,
+    openedAt: iso(t.openedAt),
+  };
+}
+
+export function toOrder(o: any) {
+  const lines = (o.lines ?? []).map((l: any) => ({
+    id: id(l._id),
+    menuItemId: id(l.menuItemId),
+    name: l.name,
+    unitPriceCents: l.unitPriceCents,
+    quantity: l.quantity,
+    comment: l.comment || undefined,
+    state: l.state,
+    ticketId: l.ticketId ? id(l.ticketId) : undefined,
+  }));
+  return {
+    id: id(o._id),
+    tableId: id(o.tableId),
+    status: o.status,
+    lines,
+    subtotalCents: sumLines(lines),
+    guests: o.guests ?? undefined,
+    billId: o.billId ? id(o.billId) : undefined,
+    openedAt: iso(o.openedAt),
+    closedAt: iso(o.closedAt),
+  };
+}
+
+export function toTicket(k: any) {
+  return {
+    id: id(k._id),
+    number: k.number,
+    orderId: id(k.orderId),
+    tableNumber: k.tableNumber,
+    status: k.status,
+    lines: (k.lines ?? []).map((l: any) => ({ name: l.name, quantity: l.quantity, comment: l.comment || undefined })),
+    createdAt: iso(k.createdAt),
+    updatedAt: iso(k.updatedAt),
+  };
+}
+
+export function toBill(b: any) {
+  return {
+    id: id(b._id),
+    number: b.number,
+    orderId: id(b.orderId),
+    tableId: id(b.tableId),
+    tableNumber: b.tableNumber,
+    lines: (b.lines ?? []).map((l: any) => ({
+      name: l.name,
+      quantity: l.quantity,
+      unitPriceCents: l.unitPriceCents,
+      totalCents: l.totalCents,
+      comment: l.comment || undefined,
+    })),
+    totalCents: b.totalCents,
+    status: b.status,
+    currentPaymentId: b.currentPaymentId ? id(b.currentPaymentId) : undefined,
+    paidAt: iso(b.paidAt),
+  };
+}
+
+export function toSettings(s: any, payLimitCents: number) {
+  return {
+    printKitchen: s.printKitchen,
+    printReceipt: s.printReceipt,
+    printTransport: s.printTransport,
+    payLimitCents,
+  };
+}

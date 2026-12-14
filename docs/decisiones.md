@@ -43,11 +43,39 @@ La pareja la propone Impeccable, no se eligió a mano. `tokens.json → typograp
 ### Repositorio
 Carpeta del proyecto: `C:\Users\Ensamble\Documents\mise`, git inicializado en `main`; el trabajo está en la rama `chore/brand-tokens-api-contract`. No se hicieron commits todavía.
 
+## 2026-12-13 · Bloque 2 (backend base, seed y tablet)
+
+### Tipografía
+Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) solo asignó la dirección **índice 6** de una lista de siete que armé a partir del mundo de la audiencia (mosaico de talavera, lotería, rotulismo, comanda térmica, papel picado, **inscripciones en cantera rosa de Zacatecas**, pizarrón). De ahí salen **Marcellus** (display, serifa inscripcional con un solo peso, 400) y **Source Sans 3** (texto y cifras tabulares). La elección de las fuentes concretas es mía; lo que decidió el motor fue la dirección. Los `.woff2` aún no se descargan (hace falta tu permiso: archivos, origen Google Fonts, tamaño pequeño); mientras, la app usa la fuente de respaldo. Los roles de display pasaron a peso 400 porque Marcellus no tiene otro.
+
+### Backend (`apps/api`)
+- **NestJS 11 + Mongoose 8**, no las últimas. Nest 12 es solo ESM y Jest no puede cargarlo; el driver de Mongoose 9 falla dentro de Jest ("Missing required sub-document 'driver'"). Con las versiones elegidas la app corre igual en `node` y en las pruebas.
+- Hecho del contrato v0.2: auth demo y admin (scrypt + JWT), menú, mesas, pedido con líneas y comentarios, comanda (con número consecutivo), cuenta (número usado luego como `numRef`), anular cuenta, cocina, ajustes, `/health`, `/demo/reset` (admin o token), CORS con orígenes fijos y falla al arrancar con `*` o sin lista en producción, errores con formato único y `requestId`, Socket.IO en `/ws` con JWT.
+- **Falta (bloque 3):** integración con pey, webhook, pagos, límites de creación de QR, conciliación, impresión y las rutas `/admin/*`. El tope de $50 (5000 centavos) ya está en la configuración y se recorta aunque el entorno pida más.
+- El seed es idempotente (no pisa precios ni mesas) y se corre al arrancar (`SEED_ON_START`). 15 platillos de $10 a $38 y 8 mesas.
+- Dos mesas abiertas a la vez en la misma mesa: gana la primera (actualización atómica); la otra recibe 409.
+
+### Tablet (`apps/tablet`)
+- Flutter con Android y web. En web se compila con `--dart-define=API_URL=...`.
+- Funciona contra el backend real: entrar como mesero demo, ver mesas en vivo, abrir mesa (con número de personas), agregar platillos, cantidades, comentarios con atajos, enviar a cocina (comanda), pedir cuenta, anular cuenta, retomar una mesa ocupada.
+- "Pagar con CoDi" aparece deshabilitado y lo dice; se activa en el bloque 3.
+- **Consecuencia del tope de $50:** tres tacos de arrachera más un agua ya suman $64. Cuando se active el cobro la tablet debe avisar antes de intentar pagar ("la cuenta excede el límite de la demostración"); para el video conviene un pedido de dos personas. Anotado para el bloque 3.
+
+### Pruebas
+- Backend: 25 pruebas (dinero, flujo mesa→comanda→cuenta, validaciones, CORS, `/demo/reset`, Socket.IO, seed idempotente). Tablet: 2 pruebas de modelos y formato de dinero.
+- Verificado a mano en el navegador contra la API real: entrar, abrir mesa 3, agregar, comentar, enviar, pedir cuenta, recargar y retomar.
+- **No probado todavía:** la tablet en un dispositivo o emulador Android (el SDK existe, pero no se compiló un APK).
+
+### Entorno local
+- MongoDB local (`mongod` 7.0) con datos en `.tools/mongo-data` (fuera de git).
+- El puerto 8080 ya lo usa otro programa de tu equipo, así que la web de la tablet se sirvió en 8081 (`CORS_ORIGINS` lo incluye).
+- `apps/api/.env` se generó con secretos aleatorios y está en `.gitignore`; `.env.example` lista los nombres.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|
-| Aprobar `docs/api-contract.md` y responder D1–D6 | Víctor |
-| Aprobar descarga del engine de Impeccable (para elegir la tipografía) | Víctor |
+| Permiso para descargar las fuentes Marcellus y Source Sans 3 (Google Fonts, OFL) | Víctor |
+| Respuesta de Esteban sobre su CLABE (D1) | Esteban → avisar a Víctor |
 | Aprobar el servidor Playwright MCP del proyecto | Víctor |
 | Modelo de la impresora ESC/POS | Víctor |
 | Cuenta bancaria CoDi activa y claves de pey | Esteban |

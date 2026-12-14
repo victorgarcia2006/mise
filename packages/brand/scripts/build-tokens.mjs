@@ -3,7 +3,7 @@
 // Uso:  node scripts/build-tokens.mjs           -> escribe los dos archivos
 //       node scripts/build-tokens.mjs --check   -> falla si están desactualizados
 // También verifica los contrastes declarados en tokens.json (falla si alguno no llega al mínimo).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -96,6 +96,7 @@ dart.push('// GENERADO por packages/brand/scripts/build-tokens.mjs desde tokens.
 dart.push('// ignore_for_file: constant_identifier_names');
 dart.push("import 'dart:ui' show FontFeature;");
 dart.push("import 'package:flutter/painting.dart';");
+dart.push("import 'package:flutter/animation.dart' show Cubic, Curve;");
 dart.push("import 'package:flutter/physics.dart' show SpringDescription;");
 dart.push('');
 dart.push('/// Paleta de marca y derivados. Usa MiseSemantic en las pantallas; esto es la base.');
@@ -155,12 +156,13 @@ dart.push('');
 const dartOut = dart.join('\n');
 
 // ---------- escribir o comprobar ----------
-const targets = [['tokens.css', cssOut], ['mise_tokens.dart', dartOut]];
+const targets = [['tokens.css', cssOut], ['lib/mise_tokens.dart', dartOut]];
 for (const [name, content] of targets) {
   const p = join(root, name);
   if (check) {
     if (!existsSync(p) || readFileSync(p, 'utf8') !== content) fail(`${name} está desactualizado: correr npm run build en packages/brand`);
   } else {
+    mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, content, 'utf8');
     console.log(`escrito ${name} (${content.split('\n').length} líneas)`);
   }

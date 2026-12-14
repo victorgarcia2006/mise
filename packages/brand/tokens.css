@@ -99,8 +99,8 @@
   --mise-ease-salida: cubic-bezier(0.4, 0, 1, 1);
   --mise-stagger: 12ms;
   /* tipografía */
-  --mise-font-display: system-ui, sans-serif;
-  --mise-font-text: system-ui, sans-serif;
+  --mise-font-display: "Marcellus", Georgia, serif;
+  --mise-font-text: "Source Sans 3", system-ui, sans-serif;
   --mise-type-caption-size: 0.75rem;
   --mise-type-caption-line: 1rem;
   --mise-type-caption-weight: 400;
@@ -119,15 +119,15 @@
   --mise-type-body-large-family: var(--mise-font-text);
   --mise-type-title-size: 1.375rem;
   --mise-type-title-line: 1.75rem;
-  --mise-type-title-weight: 600;
+  --mise-type-title-weight: 400;
   --mise-type-title-family: var(--mise-font-display);
   --mise-type-headline-size: 1.75rem;
   --mise-type-headline-line: 2.125rem;
-  --mise-type-headline-weight: 600;
+  --mise-type-headline-weight: 400;
   --mise-type-headline-family: var(--mise-font-display);
   --mise-type-display-size: 2.5rem;
   --mise-type-display-line: 2.875rem;
-  --mise-type-display-weight: 700;
+  --mise-type-display-weight: 400;
   --mise-type-display-family: var(--mise-font-display);
   --mise-type-figure-size: 1.125rem;
   --mise-type-figure-line: 1.5rem;

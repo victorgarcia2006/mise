@@ -2,6 +2,7 @@
 // ignore_for_file: constant_identifier_names
 import 'dart:ui' show FontFeature;
 import 'package:flutter/painting.dart';
+import 'package:flutter/animation.dart' show Cubic, Curve;
 import 'package:flutter/physics.dart' show SpringDescription;
 
 /// Paleta de marca y derivados. Usa MiseSemantic en las pantallas; esto es la base.
@@ -128,8 +129,8 @@ abstract final class MiseMotion {
 
 /// Familias tipográficas. null = aún sin definir (pendiente de Impeccable); Flutter usa la fuente por defecto.
 abstract final class MiseFonts {
-  static const String? display = null;
-  static const String? text = null;
+  static const String? display = 'Marcellus';
+  static const String? text = 'Source Sans 3';
 }
 
 abstract final class MiseType {
@@ -137,9 +138,9 @@ abstract final class MiseType {
   static const TextStyle label = TextStyle(fontFamily: MiseFonts.text, fontSize: 14, height: 1.4286, fontWeight: FontWeight.w500);
   static const TextStyle body = TextStyle(fontFamily: MiseFonts.text, fontSize: 16, height: 1.5, fontWeight: FontWeight.w400);
   static const TextStyle bodyLarge = TextStyle(fontFamily: MiseFonts.text, fontSize: 18, height: 1.4444, fontWeight: FontWeight.w400);
-  static const TextStyle title = TextStyle(fontFamily: MiseFonts.display, fontSize: 22, height: 1.2727, fontWeight: FontWeight.w600);
-  static const TextStyle headline = TextStyle(fontFamily: MiseFonts.display, fontSize: 28, height: 1.2143, fontWeight: FontWeight.w600);
-  static const TextStyle display = TextStyle(fontFamily: MiseFonts.display, fontSize: 40, height: 1.15, fontWeight: FontWeight.w700);
+  static const TextStyle title = TextStyle(fontFamily: MiseFonts.display, fontSize: 22, height: 1.2727, fontWeight: FontWeight.w400);
+  static const TextStyle headline = TextStyle(fontFamily: MiseFonts.display, fontSize: 28, height: 1.2143, fontWeight: FontWeight.w400);
+  static const TextStyle display = TextStyle(fontFamily: MiseFonts.display, fontSize: 40, height: 1.15, fontWeight: FontWeight.w400);
   static const TextStyle figure = TextStyle(fontFamily: MiseFonts.text, fontSize: 18, height: 1.3333, fontWeight: FontWeight.w500, fontFeatures: [FontFeature.tabularFigures()]);
   static const TextStyle figureLarge = TextStyle(fontFamily: MiseFonts.text, fontSize: 32, height: 1.1875, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]);
 }

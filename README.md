@@ -28,3 +28,16 @@ npm run check    # falla si algo está desactualizado
 - [PRODUCT.md](PRODUCT.md)
 
 Las credenciales de pey viven solo en variables de entorno del backend; nunca en el repositorio ni en el cliente.
+
+
+## Correr en local
+Requisitos: Node 20.19+, MongoDB 7 corriendo en `127.0.0.1:27017`, Flutter.
+
+```powershell
+cd apps/api; copy .env.example .env   # rellena JWT_SECRET y ADMIN_PASSWORD
+npm install; npm run build; npm start # API en http://localhost:3000/api/v1
+npm test                              # pruebas (usa la base mise_test)
+
+cd ../tablet
+flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://localhost:3000
+```

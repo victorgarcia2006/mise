@@ -1,0 +1,16 @@
+name: mise_brand
+description: Identidad de Mise para Flutter - tokens generados y logo.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  assets:
+    - logo_mise.svg
