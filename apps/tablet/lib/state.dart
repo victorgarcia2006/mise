@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 
@@ -22,6 +25,12 @@ class AppState extends ChangeNotifier {
   TableInfo? currentTable;
   Order? order;
   Bill? bill;
+
+  // Cobro CoDi en curso
+  ServerInfo serverInfo = const ServerInfo(payLimitCents: 5000, simulated: false);
+  PaymentInfo? payment;
+  String? _payKey; // Idempotency-Key del intento actual; se conserva para reintentar sin crear otro QR
+  Timer? _payPoll;
 
   bool get loggedIn => userName != null;
 
@@ -76,9 +85,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshAll() async {
     await _run(() async {
-      final results = await Future.wait([api.tables(), api.menu()]);
+      final results = await Future.wait([api.tables(), api.menu(), api.serverInfo()]);
       tables = results[0] as List<TableInfo>;
       menu = results[1] as List<MenuCategory>;
+      serverInfo = results[2] as ServerInfo;
     });
   }
 
@@ -103,7 +113,12 @@ class AppState extends ChangeNotifier {
       case 'order.updated':
         if (order?.id == data['id']) order = Order(data);
       case 'bill.updated':
-        if (bill?.id == data['id']) bill = Bill(data);
+        if (bill?.id == data['id']) bill = Bill({...data, 'payment': bill?.payment == null ? null : _paymentJson(bill!.payment!)});
+      case 'payment.updated':
+        if (payment?.id == data['id']) _setPayment(PaymentInfo(data));
+      case 'payment.paid':
+        final p = data['payment'];
+        if (p is Map && payment?.id == p['id']) _setPayment(PaymentInfo(Map<String, dynamic>.from(p)));
     }
     notifyListeners();
   }
@@ -125,6 +140,9 @@ class AppState extends ChangeNotifier {
   }
 
   void leaveTable() {
+    _stopPayPoll();
+    payment = null;
+    _payKey = null;
     currentTable = null;
     order = null;
     bill = null;
@@ -189,8 +207,127 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  // ---- cobro CoDi ----
+  static Json _paymentJson(PaymentInfo p) => {
+        'id': p.id, 'billId': p.billId, 'status': p.status, 'amountCents': p.amountCents, 'paidLate': p.paidLate,
+        'qr': p.qrString == null ? null : {'qrString': p.qrString, 'concept': p.concept, 'expiresAt': p.expiresAt?.toIso8601String()},
+      };
+
+  /// ¿Se puede cobrar esta cuenta con CoDi? Devuelve el motivo si no.
+  String? payBlockedReason(Bill b) {
+    if (b.totalCents > serverInfo.payLimitCents) {
+      return 'Esta cuenta (${money(b.totalCents)}) pasa del límite de cobro de la demostración (${money(serverInfo.payLimitCents)}).';
+    }
+    if (b.totalCents <= 0) return 'La cuenta no tiene importe por cobrar.';
+    return null;
+  }
+
+  static String _newKey() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    String h(int from, int to) => b.sublist(from, to).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h(0, 4)}-${h(4, 6)}-${h(6, 8)}-${h(8, 10)}-${h(10, 16)}';
+  }
+
+  void _setPayment(PaymentInfo p) {
+    // Una actualización sin QR (p. ej. "expiró") no debe borrar el QR que ya teníamos.
+    payment = p;
+    if (p.pending) {
+      _startPayPoll();
+    } else {
+      _stopPayPoll();
+    }
+    if (p.paid) {
+      final b = bill;
+      if (b != null) bill = Bill({..._billJson(b), 'status': 'paid'});
+    }
+    notifyListeners();
+  }
+
+  static Json _billJson(Bill b) => {
+        'id': b.id, 'number': b.number, 'tableNumber': b.tableNumber, 'totalCents': b.totalCents, 'status': b.status,
+        'lines': [for (final l in b.lines) {'name': l.name, 'quantity': l.quantity, 'unitPriceCents': l.unitPriceCents, 'totalCents': l.totalCents, 'comment': l.comment}],
+      };
+
+  /// Crea el QR. `retry: true` reutiliza la misma Idempotency-Key (tras un error de red o de pey).
+  Future<bool> startPayment({bool retry = false}) async {
+    final b = bill;
+    if (b == null) return false;
+    if (!retry || _payKey == null) _payKey = _newKey();
+    final p = await _run(() => api.payCodi(b.id, _payKey!));
+    if (p == null) return false;
+    _setPayment(p);
+    return true;
+  }
+
+  /// Retoma un cobro pendiente que la cuenta ya trae (tras reconectar o volver a abrir la mesa).
+  void resumePayment() {
+    final p = bill?.payment;
+    if (p != null && p.pending) _setPayment(p);
+  }
+
+  /// Respaldo si se pierde el WebSocket: consulta el cobro cada 3 s mientras esté pendiente.
+  void _startPayPoll() {
+    _payPoll ??= Timer.periodic(const Duration(seconds: 3), (_) async {
+      final id = payment?.id;
+      if (id == null) return _stopPayPoll();
+      try {
+        final fresh = await api.payment(id);
+        if (payment?.id == id && fresh.status != payment?.status) _setPayment(fresh);
+      } on ApiException {
+        // se reintenta en el siguiente ciclo
+      }
+    });
+  }
+
+  void _stopPayPoll() {
+    _payPoll?.cancel();
+    _payPoll = null;
+  }
+
+  Future<bool> cancelPayment() async {
+    final p = payment;
+    if (p == null) return false;
+    final r = await _run(() => api.cancelPayment(p.id));
+    if (r == null) return false;
+    _setPayment(r);
+    final b = await _run(() => api.bill(p.billId));
+    if (b != null) bill = b;
+    notifyListeners();
+    return true;
+  }
+
+  /// Recarga la cuenta vigente (con su cobro) desde el servidor.
+  Future<bool> refreshBill() async {
+    final b = bill;
+    if (b == null) return false;
+    final fresh = await _run(() => api.bill(b.id));
+    if (fresh == null) return false;
+    bill = fresh;
+    notifyListeners();
+    return true;
+  }
+
+  /// Vuelve de "expirado/cancelado/fallido" a la cuenta para generar otro QR.
+  void clearPayment() {
+    _stopPayPoll();
+    payment = null;
+    _payKey = null;
+    notifyListeners();
+  }
+
+  /// Solo desarrollo: el servidor simulado marca el cobro como pagado.
+  Future<void> simulatePay() async {
+    final p = payment;
+    if (p == null) return;
+    await _run(() => api.simulatePay(p.id));
+  }
+
   @override
   void dispose() {
+    _stopPayPoll();
     _socket?.dispose();
     super.dispose();
   }

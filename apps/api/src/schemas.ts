@@ -130,3 +130,63 @@ export class Setting {
 }
 export const SettingSchema = SchemaFactory.createForClass(Setting);
 export type SettingDoc = HydratedDocument<Setting>;
+
+@Schema({ _id: false })
+export class PaymentDuplicate {
+  @Prop({ required: true }) peyTransactionId!: string;
+  @Prop({ required: true }) amountCents!: number;
+  @Prop({ required: true }) paidAt!: Date;
+}
+export const PaymentDuplicateSchema = SchemaFactory.createForClass(PaymentDuplicate);
+
+@Schema({ timestamps: true })
+export class Payment {
+  @Prop({ type: Types.ObjectId, required: true, index: true }) billId!: Types.ObjectId;
+  @Prop({ default: 'codi_qr', enum: ['codi_qr'] }) method!: 'codi_qr';
+  @Prop({ required: true, min: 1 }) amountCents!: number;
+  @Prop({ default: 'creating', enum: ['creating', 'pending', 'paid', 'expired', 'failed', 'cancelled'], index: true })
+  status!: 'creating' | 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
+  @Prop({ index: true }) peyQrId?: string;
+  @Prop({ index: true, sparse: true }) peyTransactionId?: string;
+  @Prop({ required: true }) numRef!: string;
+  @Prop() qrString?: string;
+  @Prop() concept?: string;
+  @Prop() expiresAt?: Date;
+  @Prop() paidAt?: Date;
+  @Prop() paidLate?: boolean;
+  @Prop({ required: true, unique: true }) idempotencyKey!: string;
+  @Prop() failureReason?: string;
+  @Prop() userId?: string;
+  @Prop({ type: [PaymentDuplicateSchema], default: [] }) duplicates!: PaymentDuplicate[];
+}
+export const PaymentSchema = SchemaFactory.createForClass(Payment);
+export type PaymentDoc = HydratedDocument<Payment>;
+
+/** Cada webhook recibido, con su `webhook-id` único: la base de la idempotencia. */
+@Schema({ timestamps: true })
+export class WebhookEvent {
+  @Prop({ required: true, unique: true }) webhookId!: string;
+  @Prop() type?: string;
+  @Prop({ type: Object }) payload?: Record<string, unknown>;
+  @Prop() processedAt?: Date;
+  @Prop() outcome?: string;
+  @Prop({ default: 0 }) attempts!: number;
+  @Prop() error?: string;
+}
+export const WebhookEventSchema = SchemaFactory.createForClass(WebhookEvent);
+export type WebhookEventDoc = HydratedDocument<WebhookEvent>;
+
+/** Diferencias para el cierre del día (/admin/closing). */
+@Schema({ timestamps: true })
+export class Difference {
+  @Prop({ required: true, enum: ['duplicate_payment', 'amount_mismatch', 'orphan_webhook'] })
+  kind!: 'duplicate_payment' | 'amount_mismatch' | 'orphan_webhook';
+  @Prop({ type: Types.ObjectId }) billId?: Types.ObjectId;
+  @Prop({ type: Types.ObjectId }) paymentId?: Types.ObjectId;
+  @Prop({ index: true }) transactionId?: string;
+  @Prop() amountCents?: number;
+  @Prop() note?: string;
+  @Prop({ default: false }) resolved!: boolean;
+}
+export const DifferenceSchema = SchemaFactory.createForClass(Difference);
+export type DifferenceDoc = HydratedDocument<Difference>;

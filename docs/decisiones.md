@@ -73,6 +73,35 @@ Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) s
 - El puerto 8080 ya lo usa otro programa de tu equipo, así que la web de la tablet se sirvió en 8081 (`CORS_ORIGINS` lo incluye).
 - `apps/api/.env` se generó con secretos aleatorios y está en `.gitignore`; `.env.example` lista los nombres.
 
+## 2026-12-13 · Bloque 3 (cobro CoDi, webhook y conciliación)
+
+### Lo construido (backend `apps/api`)
+- `POST /bills/:id/pay/codi` con `Idempotency-Key`: topes antes de llamar a pey (monto ≤ $50 → 422; 5 por minuto por usuario y 30 por hora global → 429 con `retryAfterSeconds`), reclamo atómico de la cuenta (solo una petición gana), un cobro pendiente por cuenta, errores de pey traducidos (400 → 502 `PEY_REJECTED`, 429/5xx/red → 503 `PEY_UNAVAILABLE`). Reintentar tras un fallo de pey con la misma clave crea el QR sin duplicar el cobro.
+- `POST /webhooks/pey`: verifica con `standardwebhooks` sobre el cuerpo crudo (401 si firma, cuerpo o marca de tiempo no coinciden), guarda cada evento por `webhook-id` único, procesa y responde 200. Un evento que falló al procesarse se reintenta (hasta 5 veces).
+- Un solo camino de "pago recibido" para webhook y respaldo por consulta, idempotente por `transactionId`: cierra la cuenta con una actualización atómica, cierra el pedido, libera la mesa y emite `payment.paid`.
+- Pago tardío aceptado (cuenta aún abierta, monto igual), duplicado solo si la cuenta ya estaba pagada, `amount_mismatch`, `orphan_webhook`. Todo queda en la colección de diferencias para `/admin/closing`.
+- Reloj: expira cobros vencidos (la cuenta vuelve a `open`) y hace la consulta de respaldo a pey a los 10 s, cada 3 s el primer minuto y cada 5 s después, con retroceso exponencial ante errores. Sin ráfagas.
+- `GET /bills/:id` ahora incluye el cobro vigente y su QR, para retomar tras reconectar.
+
+### Un error real que encontraron las pruebas
+Si el webhook y la consulta de respaldo confirmaban la misma transacción a la vez, el perdedor registraba un falso "pago duplicado". Corregido: antes de marcar duplicado se revisa si la cuenta ya se cerró con esa misma transacción. Hay una prueba para esto.
+
+### Modo simulado (solo desarrollo)
+Como todavía no hay API key de pey, agregué `PEY_SIMULATE=true`: un cliente falso, `POST /dev/pay/:paymentId` y un aviso inequívoco en la tablet ("Cobro SIMULADO: este QR no es válido en ningún banco"). No es parte del producto: el servidor se niega a arrancar con esa opción en producción, `/health` lo reporta (`simulated`) y la demostración y el video usan pey real.
+
+### Tablet
+Pantalla de cobro: QR pintado módulo a módulo (base para la animación), importe, cuenta regresiva, estados de pagado, expirado, cancelado y fallido, "Generar nuevo código", "Reintentar" con la misma clave y diálogo de cancelar con la advertencia de que el pago aún puede llegar. Si la cuenta pasa del tope, el botón se desactiva y explica por qué (antes de gastar un intento). Respaldo: consulta el cobro cada 3 s si se pierde el WebSocket. El éxito es provisional (logo + palomita); la animación completa QR → logo → palomita es del bloque 5.
+
+### Pruebas
+- Backend: 60 pruebas (35 nuevas de pagos): firma válida, otro secreto, cuerpo alterado, marca vieja y sin cabeceras; idempotencia por clave y por `webhook-id`/`transactionId`; carrera webhook + consulta; tope de $50 (y justo $50.00); límite de frecuencia; rechazo y caída de pey; pago tardío, duplicado, monto distinto, huérfano y cuenta anulada; expiración; respaldo por consulta; reintento de webhooks; evento `payment.paid` por Socket.IO.
+- Emulador Android (Pixel Tablet API 34), API en modo simulado: abrir mesa con cuenta, "Pagar con CoDi" ($34.00), QR con cuenta regresiva en 09:58, "Simular pago", pantalla de pago recibido, mesa 4 libre.
+
+### Lo que NO está hecho o probado
+- **Nunca se ha llamado a pey de verdad.** Falta la API key, el `whsec_` y la cuenta CLABE (D1). Las pruebas usan un pey falso que sigue los esquemas del OpenAPI.
+- Despliegue en Railway: requiere tu cuenta; el webhook de pey necesita una URL pública `https`.
+- Impresión (bloque 4), Mise Admin (bloque 4), animación completa y pulido.
+- La tablet no se probó en dispositivo físico.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|
@@ -80,5 +109,6 @@ Impeccable no tiene un comando que empareje fuentes: su motor (`concept-seed`) s
 | Respuesta de Esteban sobre su CLABE (D1) | Esteban → avisar a Víctor |
 | Aprobar el servidor Playwright MCP del proyecto | Víctor |
 | Modelo de la impresora ESC/POS | Víctor |
-| Cuenta bancaria CoDi activa y claves de pey | Esteban |
+| Cuenta bancaria CoDi activa, `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` y `PEY_BANK_ACCOUNT_ID` | Esteban |
+| Cuenta de Railway (o tu aprobación para crearla) y URL pública para el webhook | Víctor |
 | Lineamientos de uso de la marca CoDi (Banxico / docs.pey.mx) antes de mostrar su logo | Víctor |

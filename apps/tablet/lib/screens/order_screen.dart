@@ -4,6 +4,7 @@ import 'package:mise_brand/mise_tokens.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
+import 'pay_screen.dart';
 
 class OrderScreen extends StatefulWidget {
   const OrderScreen({super.key, required this.state});
@@ -38,6 +39,31 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<void> _bill() => _guard(() async {
         await s.requestBill();
       });
+
+  Future<void> _pay() async {
+    final b = s.bill;
+    if (b == null) return;
+    if (b.status == 'paying' && b.payment?.pending == true) {
+      s.resumePayment();
+    } else {
+      final ok = await s.startPayment();
+      if (!ok) {
+        final e = s.takeError();
+        if (e != null && mounted) _toast(e);
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PayScreen(state: s)));
+    if (!mounted) return;
+    if (s.payment?.paid == true) {
+      Navigator.of(context).pop(); // cuenta pagada: de vuelta a las mesas
+    } else {
+      s.clearPayment();
+      final fresh = await s.refreshBill();
+      if (!fresh && mounted) _toast(s.takeError() ?? 'No se pudo actualizar la cuenta.');
+    }
+  }
 
   Future<void> _voidBill() async {
     final ok = await showDialog<bool>(
@@ -128,7 +154,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 child: ColoredBox(
                   color: MiseSemantic.superficie,
                   child: billing
-                      ? _BillPanel(bill: s.bill!, busy: s.busy, onVoid: _voidBill)
+                      ? _BillPanel(bill: s.bill!, busy: s.busy, blockedReason: s.payBlockedReason(s.bill!), onPay: _pay, onVoid: _voidBill)
                       : _OrderPanel(
                           order: order,
                           busy: s.busy,
@@ -435,9 +461,11 @@ class _CommentDialogState extends State<_CommentDialog> {
 }
 
 class _BillPanel extends StatelessWidget {
-  const _BillPanel({required this.bill, required this.busy, required this.onVoid});
+  const _BillPanel({required this.bill, required this.busy, required this.blockedReason, required this.onPay, required this.onVoid});
   final Bill bill;
   final bool busy;
+  final String? blockedReason;
+  final VoidCallback onPay;
   final VoidCallback onVoid;
 
   @override
@@ -492,13 +520,18 @@ class _BillPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: MiseSpace.s5),
-                // El cobro con CoDi llega en el bloque 3 (integración con pey).
-                const FilledButton(onPressed: null, child: Text('Pagar con CoDi')),
+                FilledButton(
+                  onPressed: busy || (blockedReason != null && bill.status != 'paying') ? null : onPay,
+                  child: Text(bill.status == 'paying' ? 'Ver cobro en curso' : 'Pagar con CoDi'),
+                ),
+                if (blockedReason != null && bill.status != 'paying')
+                  Padding(
+                    padding: const EdgeInsets.only(top: MiseSpace.s3),
+                    child: Text(blockedReason!,
+                        textAlign: TextAlign.center, style: MiseType.body.copyWith(color: MiseSemantic.estadoAviso)),
+                  ),
                 const SizedBox(height: MiseSpace.s3),
-                Text('El cobro con CoDi se activa en el siguiente bloque.',
-                    textAlign: TextAlign.center, style: MiseType.caption.copyWith(color: MiseSemantic.textoSuave)),
-                const SizedBox(height: MiseSpace.s3),
-                OutlinedButton(onPressed: busy ? null : onVoid, child: const Text('Anular cuenta')),
+                OutlinedButton(onPressed: busy || bill.status == 'paying' ? null : onVoid, child: const Text('Anular cuenta')),
               ],
             ),
           ),

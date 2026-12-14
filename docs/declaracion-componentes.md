@@ -42,6 +42,7 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | `class-validator`, `class-transformer` | Validación de cuerpos de petición. |
 | `socket.io` 4 | Eventos en vivo. |
 | `dotenv` | Variables de entorno (las credenciales viven solo ahí). |
+| `standardwebhooks` 1.4 (MIT, del estándar Standard Webhooks) | Verificar la firma de los webhooks de pey sobre el cuerpo crudo. No se escribió una verificación propia. |
 | Desarrollo: `jest`, `ts-jest`, `supertest`, `socket.io-client`, `typescript`, `@nestjs/cli`, `@nestjs/testing` | Compilar y probar. |
 
 **`apps/tablet`** (pub.dev):
@@ -51,7 +52,13 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | `socket_io_client` | Eventos en vivo del servidor. |
 | `intl` | Formato de moneda MXN. |
 | `flutter_svg` | Mostrar el logo SVG de la marca. |
+| `qr` 4.0 (MIT, Dart puro) | Calcular los módulos del QR; la tablet los pinta ella misma (necesario para la animación QR → logo). |
 | `mise_brand` (local, `packages/brand`) | Tokens y logo de Mise. |
+
+## Real contra simulado en el cobro
+- **Real (código del proyecto):** creación del QR, firma y webhook, idempotencia, expiración, pago tardío, conciliación, respaldo por consulta.
+- **Aún no ejercitado contra pey de verdad:** falta la API key. Las pruebas usan un cliente de pey falso que imita los esquemas de la especificación OpenAPI de pey (2026-10-20).
+- **Modo simulado (`PEY_SIMULATE=true`):** solo desarrollo. El QR que muestra no es válido en ningún banco, la tablet lo rotula como "Cobro SIMULADO" y el servidor no arranca con esa opción en producción. **No se usa en la demostración ni en el video.**
 
 ## Real contra ejemplo en Mise Admin
 Pendiente de construir. Se declarará aquí página por página (`/platillos` e `/inventario` serán vista previa con datos de ejemplo).

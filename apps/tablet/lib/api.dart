@@ -20,6 +20,12 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class ServerInfo {
+  const ServerInfo({required this.payLimitCents, required this.simulated});
+  final int payLimitCents;
+  final bool simulated;
+}
+
 class Api {
   Api({String? base, http.Client? client})
       : base = base ?? apiUrl,
@@ -31,10 +37,11 @@ class Api {
 
   Uri _uri(String path) => Uri.parse('$base/api/v1$path');
 
-  Future<dynamic> _send(String method, String path, {Object? body}) async {
+  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String>? headers}) async {
     final req = http.Request(method, _uri(path));
     req.headers['Content-Type'] = 'application/json';
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    if (headers != null) req.headers.addAll(headers);
     if (body != null) req.body = jsonEncode(body);
     http.Response res;
     try {
@@ -108,13 +115,37 @@ class Api {
 
   Future<Bill> voidBill(String id) async => Bill(await _send('POST', '/bills/$id/void') as Json);
 
+  // ---- cobro CoDi ----
+  /// `key` identifica el intento: repetirla devuelve el mismo cobro (no crea otro QR).
+  Future<PaymentInfo> payCodi(String billId, String key) async {
+    final r = await _send('POST', '/bills/$billId/pay/codi', body: null, headers: {'Idempotency-Key': key}) as Json;
+    return PaymentInfo({...(r['payment'] as Json), 'qr': r['qr']});
+  }
+
+  Future<PaymentInfo> payment(String id) async => PaymentInfo(await _send('GET', '/payments/$id') as Json);
+
+  Future<PaymentInfo> cancelPayment(String id) async => PaymentInfo(await _send('POST', '/payments/$id/cancel') as Json);
+
+  /// Ajustes del servidor: tope de cobro y si el cobro es simulado (solo desarrollo).
+  Future<ServerInfo> serverInfo() async {
+    final settings = await _send('GET', '/settings') as Json;
+    final health = await _send('GET', '/health') as Json;
+    return ServerInfo(
+      payLimitCents: settings['payLimitCents'] as int,
+      simulated: ((health['pey'] as Map?)?['simulated']) == true,
+    );
+  }
+
+  /// Solo si el servidor corre con PEY_SIMULATE=true; en cualquier otro caso responde 404.
+  Future<void> simulatePay(String paymentId) async => _send('POST', '/dev/pay/$paymentId', body: <String, dynamic>{});
+
   // ---- tiempo real ----
   sio.Socket connectSocket(void Function(String event, Json data) onEvent) {
     final socket = sio.io(
       '$base/ws',
       sio.OptionBuilder().setTransports(['websocket']).setAuth({'token': token}).enableReconnection().build(),
     );
-    for (final e in const ['table.updated', 'order.updated', 'bill.updated', 'ticket.updated', 'payment.updated']) {
+    for (final e in const ['table.updated', 'order.updated', 'bill.updated', 'ticket.updated', 'payment.updated', 'payment.paid']) {
       socket.on(e, (msg) {
         if (msg is Map && msg['data'] is Map) onEvent(e, Map<String, dynamic>.from(msg['data'] as Map));
       });

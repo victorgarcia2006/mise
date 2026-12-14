@@ -195,7 +195,7 @@ describe('CORS con orígenes fijos', () => {
   it('/health no revela secretos', async () => {
     const r = await request(http).get('/api/v1/health').expect(200);
     expect(JSON.stringify(r.body)).not.toMatch(/key|secret|token/i);
-    expect(r.body).toEqual({ ok: true, pey: { configured: false } });
+    expect(r.body).toEqual({ ok: true, pey: { configured: false, simulated: false } });
   });
 });
 

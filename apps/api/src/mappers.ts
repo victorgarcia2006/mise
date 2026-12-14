@@ -82,3 +82,40 @@ export function toSettings(s: any, payLimitCents: number) {
     payLimitCents,
   };
 }
+
+export function toPayment(p: any) {
+  return {
+    id: id(p._id),
+    billId: id(p.billId),
+    method: p.method,
+    amountCents: p.amountCents,
+    status: p.status,
+    peyQrId: p.peyQrId ?? undefined,
+    peyTransactionId: p.peyTransactionId ?? undefined,
+    numRef: p.numRef,
+    expiresAt: iso(p.expiresAt),
+    paidAt: iso(p.paidAt),
+    paidLate: p.paidLate ?? undefined,
+    failureReason: p.failureReason ?? undefined,
+    duplicates: (p.duplicates ?? []).map((d: any) => ({ peyTransactionId: d.peyTransactionId, amountCents: d.amountCents, paidAt: iso(d.paidAt) })),
+  };
+}
+
+/** Lo que la tablet necesita para (re)dibujar el QR de un cobro pendiente. */
+export function toQr(p: any) {
+  return { qrString: p.qrString, expiresAt: iso(p.expiresAt), amountCents: p.amountCents, concept: p.concept };
+}
+
+export function toDifference(d: any) {
+  return {
+    id: id(d._id),
+    kind: d.kind,
+    billId: d.billId ? id(d.billId) : undefined,
+    paymentId: d.paymentId ? id(d.paymentId) : undefined,
+    transactionId: d.transactionId ?? undefined,
+    amountCents: d.amountCents ?? undefined,
+    note: d.note ?? undefined,
+    resolved: d.resolved,
+    createdAt: iso(d.createdAt),
+  };
+}

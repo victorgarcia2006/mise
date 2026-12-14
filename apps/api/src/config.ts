@@ -25,6 +25,9 @@ if (isProd) {
   if (corsOrigins.length === 0) throw new Error('CORS_ORIGINS no puede estar vacío en producción.');
 }
 
+const peySimulate = env.PEY_SIMULATE === 'true';
+if (peySimulate && isProd) throw new Error('PEY_SIMULATE no puede activarse en producción: simularía cobros que no existen.');
+
 export const config = {
   isProd,
   port: int(env.PORT, 3000),
@@ -36,5 +39,15 @@ export const config = {
   adminUsername: env.ADMIN_USERNAME ?? 'admin',
   adminPassword: env.ADMIN_PASSWORD ?? 'mise-admin-dev',
   seedOnStart: env.SEED_ON_START !== 'false',
+  pey: {
+    apiKey: env.PEY_API_KEY ?? '',
+    webhookSecret: env.PEY_WEBHOOK_SECRET ?? '',
+    baseUrl: (env.PEY_BASE_URL ?? 'https://api.pey.mx').replace(/\/+$/, ''),
+    bankAccountId: env.PEY_BANK_ACCOUNT_ID || undefined,
+    /** Solo desarrollo: cliente falso que no llama a pey y permite "pagar" con /dev/pay. */
+    simulate: peySimulate,
+  },
+  qrPerMin: int(env.QR_RATE_LIMIT_PER_MIN, 5),
+  qrPerHour: int(env.QR_RATE_LIMIT_PER_HOUR, 30),
   payLimitCents: Math.min(int(env.PEY_MAX_AMOUNT_CENTS, PAY_LIMIT_HARD_CENTS), PAY_LIMIT_HARD_CENTS),
 };

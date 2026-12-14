@@ -81,6 +81,6 @@ export class SettingsController {
 export class HealthController {
   /** Nunca expone claves: solo si pey está configurado. */
   @Public() @Get() health() {
-    return { ok: true, pey: { configured: Boolean(process.env.PEY_API_KEY) } };
+    return { ok: true, pey: { configured: Boolean(config.pey.apiKey), simulated: config.pey.simulate } };
   }
 }

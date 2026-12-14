@@ -9,3 +9,4 @@ process.env.ADMIN_USERNAME = 'admin';
 process.env.ADMIN_PASSWORD = 'clave-de-pruebas-1';
 process.env.SEED_ON_START = 'true';
 process.env.PEY_MAX_AMOUNT_CENTS = '999999'; // debe quedar recortado a 5000
+process.env.PEY_WEBHOOK_SECRET = 'whsec_' + Buffer.from('secreto-de-webhook-solo-para-pruebas-0123').toString('base64');

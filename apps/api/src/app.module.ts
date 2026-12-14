@@ -10,9 +10,12 @@ import { config } from './config';
 import { DemoController, DemoService } from './demo';
 import { KitchenController } from './kitchen';
 import { OrdersController, OrdersService } from './orders';
+import { QrRateLimiter } from './common/rate-limit';
+import { PaymentsController, PaymentsService, WebhookController } from './payments';
+import { PEY_CLIENT, createPeyClient } from './pey';
 import { RealtimeGateway } from './realtime';
 import {
-  Bill, BillSchema, Counter, CounterSchema, KitchenTicket, KitchenTicketSchema, MenuCategory, MenuCategorySchema,
+  Bill, BillSchema, Counter, CounterSchema, Difference, DifferenceSchema, Payment, PaymentSchema, WebhookEvent, WebhookEventSchema, KitchenTicket, KitchenTicketSchema, MenuCategory, MenuCategorySchema,
   MenuItem, MenuItemSchema, Order, OrderSchema, RestaurantTable, Setting, SettingSchema, TableSchema, User, UserSchema,
 } from './schemas';
 import { SeedService } from './seed';
@@ -30,11 +33,15 @@ import { SeedService } from './seed';
       { name: Bill.name, schema: BillSchema },
       { name: Counter.name, schema: CounterSchema },
       { name: Setting.name, schema: SettingSchema },
+      { name: Payment.name, schema: PaymentSchema },
+      { name: WebhookEvent.name, schema: WebhookEventSchema },
+      { name: Difference.name, schema: DifferenceSchema },
     ]),
     JwtModule.register({ global: true, secret: config.jwtSecret, signOptions: { expiresIn: 60 * 60 * 12 } }),
   ],
-  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController],
+  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController, PaymentsController, WebhookController],
   providers: [
+    PaymentsService, QrRateLimiter, { provide: PEY_CLIENT, useFactory: createPeyClient },
     AuthService, OrdersService, SettingsService, DemoService, SeedService, RealtimeGateway,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

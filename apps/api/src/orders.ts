@@ -5,9 +5,9 @@ import { Model, Types } from 'mongoose';
 import { oid } from './common/ids';
 import { AppError } from './common/errors';
 import { sumLines } from './common/money';
-import { toBill, toOrder, toTable, toTicket } from './mappers';
+import { toBill, toOrder, toPayment, toQr, toTable, toTicket } from './mappers';
 import { RealtimeGateway } from './realtime';
-import { Bill, BillDoc, Counter, KitchenTicket, MenuItem, Order, OrderDoc, RestaurantTable, TableDoc } from './schemas';
+import { Bill, BillDoc, Counter, KitchenTicket, MenuItem, Order, OrderDoc, Payment, RestaurantTable, TableDoc } from './schemas';
 
 export class OpenTableDto {
   @IsOptional() @IsInt() @Min(1) @Max(50) guests?: number;
@@ -31,6 +31,7 @@ export class OrdersService {
     @InjectModel(KitchenTicket.name) private readonly tickets: Model<KitchenTicket>,
     @InjectModel(Bill.name) private readonly bills: Model<Bill>,
     @InjectModel(Counter.name) private readonly counters: Model<Counter>,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     private readonly rt: RealtimeGateway,
   ) {}
 
@@ -196,7 +197,9 @@ export class OrdersService {
   async getBill(id: string) {
     const b = await this.bills.findById(oid(id, 'Cuenta'));
     if (!b) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
-    return toBill(b);
+    // Resumen del cobro vigente (o el último), para que la tablet retome un QR pendiente tras reconectar.
+    const p = b.currentPaymentId ? await this.payments.findById(b.currentPaymentId) : await this.payments.findOne({ billId: b._id }).sort({ createdAt: -1 });
+    return { ...toBill(b), payment: p ? { ...toPayment(p), qr: p.status === 'pending' ? toQr(p) : undefined } : undefined };
   }
 
   /** Anula una cuenta abierta para poder cambiar el pedido (contrato §3). */

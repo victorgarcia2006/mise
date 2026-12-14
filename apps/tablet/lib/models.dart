@@ -102,9 +102,37 @@ class BillLine {
   final String? comment;
 }
 
+/// Cobro CoDi (contrato: Payment + qr).
+class PaymentInfo {
+  PaymentInfo(Json j)
+      : id = j['id'] as String,
+        billId = j['billId'] as String,
+        status = j['status'] as String,
+        amountCents = j['amountCents'] as int,
+        paidLate = j['paidLate'] == true,
+        failureReason = j['failureReason'] as String?,
+        qrString = (j['qr'] as Map?)?['qrString'] as String?,
+        concept = (j['qr'] as Map?)?['concept'] as String?,
+        expiresAt = DateTime.tryParse(((j['qr'] as Map?)?['expiresAt'] ?? j['expiresAt'] ?? '') as String);
+
+  final String id;
+  final String billId;
+  final String status; // creating | pending | paid | expired | failed | cancelled
+  final int amountCents;
+  final bool paidLate;
+  final String? failureReason;
+  final String? qrString;
+  final String? concept;
+  final DateTime? expiresAt;
+
+  bool get pending => status == 'pending';
+  bool get paid => status == 'paid';
+}
+
 class Bill {
   Bill(Json j)
-      : id = j['id'] as String,
+      : payment = j['payment'] == null ? null : PaymentInfo(j['payment'] as Json),
+        id = j['id'] as String,
         number = j['number'] as int,
         tableNumber = j['tableNumber'] as int,
         lines = (j['lines'] as List).map((e) => BillLine(e as Json)).toList(),
@@ -117,4 +145,5 @@ class Bill {
   final List<BillLine> lines;
   final int totalCents;
   final String status; // open | paying | paid | void
+  final PaymentInfo? payment;
 }
