@@ -12,12 +12,13 @@ import { DemoController, DemoService } from './demo';
 import { KitchenController } from './kitchen';
 import { OrdersController, OrdersService } from './orders';
 import { QrRateLimiter } from './common/rate-limit';
+import { AgentGateway, PrintController, PrintService } from './print';
 import { PaymentsController, PaymentsService, WebhookController } from './payments';
 import { PEY_CLIENT, createPeyClient } from './pey';
 import { RealtimeGateway } from './realtime';
 import {
   Bill, BillSchema, Counter, CounterSchema, Difference, DifferenceSchema, Payment, PaymentSchema, WebhookEvent, WebhookEventSchema, KitchenTicket, KitchenTicketSchema, MenuCategory, MenuCategorySchema,
-  MenuItem, MenuItemSchema, Order, OrderSchema, RestaurantTable, Setting, SettingSchema, TableSchema, User, UserSchema,
+  MenuItem, MenuItemSchema, Order, OrderSchema, PrintJob, PrintJobSchema, RestaurantTable, Setting, SettingSchema, TableSchema, User, UserSchema,
 } from './schemas';
 import { SeedService } from './seed';
 
@@ -37,13 +38,14 @@ import { SeedService } from './seed';
       { name: Payment.name, schema: PaymentSchema },
       { name: WebhookEvent.name, schema: WebhookEventSchema },
       { name: Difference.name, schema: DifferenceSchema },
+      { name: PrintJob.name, schema: PrintJobSchema },
     ]),
     JwtModule.register({ global: true, secret: config.jwtSecret, signOptions: { expiresIn: 60 * 60 * 12 } }),
   ],
-  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController, PaymentsController, WebhookController, AdminController],
+  controllers: [AuthController, MenuController, TablesController, SettingsController, HealthController, OrdersController, KitchenController, DemoController, PaymentsController, WebhookController, AdminController, PrintController],
   providers: [
     PaymentsService, QrRateLimiter, { provide: PEY_CLIENT, useFactory: createPeyClient },
-    AuthService, OrdersService, SettingsService, DemoService, SeedService, RealtimeGateway, AdminService,
+    AuthService, OrdersService, SettingsService, DemoService, SeedService, RealtimeGateway, AdminService, PrintService, AgentGateway,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

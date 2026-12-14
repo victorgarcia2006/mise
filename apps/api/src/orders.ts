@@ -6,6 +6,7 @@ import { oid } from './common/ids';
 import { AppError } from './common/errors';
 import { sumLines } from './common/money';
 import { toBill, toOrder, toPayment, toQr, toTable, toTicket } from './mappers';
+import { PrintService } from './print';
 import { RealtimeGateway } from './realtime';
 import { Bill, BillDoc, Counter, KitchenTicket, MenuItem, Order, OrderDoc, Payment, RestaurantTable, TableDoc } from './schemas';
 
@@ -33,6 +34,7 @@ export class OrdersService {
     @InjectModel(Counter.name) private readonly counters: Model<Counter>,
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     private readonly rt: RealtimeGateway,
+    private readonly print: PrintService,
   ) {}
 
   // ---- utilidades ----
@@ -159,7 +161,7 @@ export class OrdersService {
     const dto = toTicket(ticket);
     this.rt.emit('ticket.created', dto);
     await this.publishOrder(o);
-    return { ticket: dto, printJobs: [] as unknown[] };
+    return { ticket: dto, printJobs: await this.print.forKitchen(dto) };
   }
 
   // ---- cuenta ----

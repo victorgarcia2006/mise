@@ -55,6 +55,10 @@ Lo que no esté aquí se presume construido durante el hackatón. Se actualiza e
 | `qr` 4.0 (MIT, Dart puro) | Calcular los módulos del QR; la tablet los pinta ella misma (necesario para la animación QR → logo). |
 | `mise_brand` (local, `packages/brand`) | Tokens y logo de Mise. |
 
+**`apps/api` — impresión:** `qrcode-generator` 1.5 (MIT, Kazuhiko Arase): calcula la matriz del QR del cobro, que se imprime como imagen de 1 bit. Los comandos ESC/POS (`src/print/escpos.ts`) los escribimos nosotros a partir del conjunto de comandos estándar de impresoras térmicas (ESC @, ESC t, ESC a, ESC E, GS !, ESC d, GS v 0); el logo de 1 bit (`src/print/logo.ts`) se generó a partir de `packages/brand/logo_mise.svg`.
+
+**`apps/print-agent`** (npm): `socket.io-client` 4 (MIT), para conectarse al backend. El envío a la cola de Windows usa la API del sistema `winspool.drv` desde PowerShell (sin paquetes).
+
 **`apps/admin`** (npm, todos de código abierto; se listan solo los directos):
 | Paquete | Para qué |
 |---|---|

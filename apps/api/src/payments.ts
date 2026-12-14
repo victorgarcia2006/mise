@@ -16,6 +16,7 @@ import { centsToPesos, pesosToCents } from './common/money';
 import { config } from './config';
 import { toBill, toDifference, toPayment, toQr, toTable } from './mappers';
 import { PEY_CLIENT, PeyClient, toAppError } from './pey';
+import { PrintService } from './print';
 import { RealtimeGateway } from './realtime';
 import {
   Bill, BillDoc, Difference, Order, Payment, PaymentDoc, RestaurantTable, WebhookEvent, WebhookEventDoc,
@@ -61,6 +62,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
     @Inject(PEY_CLIENT) private readonly pey: PeyClient,
     private readonly limiter: QrRateLimiter,
     private readonly rt: RealtimeGateway,
+    private readonly print: PrintService,
   ) {}
 
   onApplicationBootstrap() {
@@ -310,6 +312,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
     this.rt.emit('payment.paid', { payment: toPayment(payment), bill: billDto, table: tableDto, tableNumber: closed.tableNumber });
     this.rt.emit('bill.updated', billDto);
     if (tableDto) this.rt.emit('table.updated', tableDto);
+    await this.print.forReceipt(billDto, { paidAt: payment.paidAt ? new Date(payment.paidAt).toISOString() : undefined, peyTransactionId: payment.peyTransactionId });
     this.log.log(`Cuenta ${closed.number} pagada (${ev.source}${late ? ', tardío' : ''}) ${money(ev.amountCents)}`);
     return late ? 'paid_late' : 'paid';
   }

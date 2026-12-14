@@ -1,0 +1,19 @@
+  |         [logo de Mise]
+*²|   Mise Demo
+  |       13/12/2026, 20:22
+  |      Cuenta 12  -  Mesa 3
+  |--------------------------------
+  |3x Taco al pastor         $27.00
+  |   ($9.00 c/u)
+  |   >> sin cebolla
+  |1x Agua de jamaica         $5.00
+  |1x Flan casero             $9.00
+  |--------------------------------
+*²|TOTAL     $41.00
+  |--------------------------------
+* |         Paga con CoDi
+  |Escanea desde la app de tu banco
+  |  [QR de cobro 57x57 módulos]
+  |    Vigente hasta las 20:32
+  |                
+  |Ticket informativo, no es factura

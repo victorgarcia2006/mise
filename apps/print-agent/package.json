@@ -1,0 +1,15 @@
+{
+  "name": "mise-print-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Servicio de la laptop que recibe trabajos de impresion del backend de Mise y los manda a la impresora termica por el spooler de Windows.",
+  "scripts": {
+    "start": "node agent.mjs",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

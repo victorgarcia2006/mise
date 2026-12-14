@@ -1,0 +1,28 @@
+  |         [logo de Mise]
+*²|   Mise Demo
+  |        TICKET DE PRUEBA
+  |       13/12/2026, 20:22
+  |================================
+  |1) ANCHO (32 columnas):
+  |12345678901234567890123456789012
+  |ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
+  |--------------------------------
+  |2) ESTILOS:
+* |Negritas
+ ²|Doble
+  |Doble alto
+  |--------------------------------
+  |3) ACENTOS Y EÑE. Deben leerse
+  |igual en la pagina que elijas:
+  |PC858: áéíóú ñÑ ¿¡ ü ÁÉÍÓÚ
+  |PC850: áéíóú ñÑ ¿¡ ü ÁÉÍÓÚ
+  |ESC t 16: áéíóú ñÑ ¿¡ ü ÁÉÍÓÚ
+  |ESC t 0: áéíóú ñÑ ¿¡ ü ÁÉÍÓÚ
+  |SIN ACENTOS: aeiou nN ?! u AEIOU
+  |--------------------------------
+  |4) QR COMO IMAGEN:
+  |         [QR de prueba]
+  |  57x57 modulos, 5 px cada uno
+  |--------------------------------
+  |5) FIN: el papel avanza para
+  |arrancarlo (sin corte).

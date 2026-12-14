@@ -9,6 +9,7 @@
     "start:dev": "nest start --watch",
     "seed": "node dist/seed-cli.js",
     "test": "jest --runInBand --forceExit",
+    "print:test": "node dist/print/cli.js test",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "jest": {
@@ -50,6 +51,7 @@
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
     "mongoose": "^8.24.13",
+    "qrcode-generator": "^1.5.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.4",

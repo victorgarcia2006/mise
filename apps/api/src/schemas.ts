@@ -134,6 +134,19 @@ export class Setting {
 export const SettingSchema = SchemaFactory.createForClass(Setting);
 export type SettingDoc = HydratedDocument<Setting>;
 
+@Schema({ collection: 'printjobs', timestamps: true })
+export class PrintJob {
+  @Prop({ required: true, enum: ['kitchen_ticket', 'receipt'] }) kind!: 'kitchen_ticket' | 'receipt';
+  @Prop({ type: Types.ObjectId }) ticketId?: Types.ObjectId;
+  @Prop({ type: Types.ObjectId }) billId?: Types.ObjectId;
+  @Prop({ default: 'queued', enum: ['queued', 'sent', 'printed', 'failed'], index: true }) status!: 'queued' | 'sent' | 'printed' | 'failed';
+  @Prop() error?: string;
+  @Prop({ required: true }) escposBase64!: string;
+  @Prop({ type: Object, required: true }) preview!: { lines: { text: string; align: string; bold?: boolean; size?: number }[] };
+}
+export const PrintJobSchema = SchemaFactory.createForClass(PrintJob);
+export type PrintJobDoc = HydratedDocument<PrintJob>;
+
 @Schema({ _id: false })
 export class PaymentDuplicate {
   @Prop({ required: true }) peyTransactionId!: string;

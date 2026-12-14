@@ -35,6 +35,12 @@ export const config = {
   jwtSecret: env.JWT_SECRET ?? 'solo-desarrollo-no-usar-en-produccion',
   corsOrigins,
   demoMode: env.DEMO_MODE === 'true',
+  /** Token del Print Agent (namespace /agent). Vacío = el agente no puede conectarse. */
+  agentToken: env.AGENT_TOKEN ?? '',
+  /** Nombre que sale en el encabezado de los tickets. */
+  printRestaurant: env.PRINT_RESTAURANT ?? 'Mise Demo',
+  /** Página de códigos de los acentos: PC858 (con euro), PC850 o ASCII (los quita). */
+  printCodePage: (['PC858', 'PC850', 'ASCII'].includes(env.PRINT_CODE_PAGE ?? '') ? env.PRINT_CODE_PAGE : 'PC858') as 'PC858' | 'PC850' | 'ASCII',
   demoResetToken: env.DEMO_RESET_TOKEN ?? '',
   adminUsername: env.ADMIN_USERNAME ?? 'admin',
   adminPassword: env.ADMIN_PASSWORD ?? 'mise-admin-dev',

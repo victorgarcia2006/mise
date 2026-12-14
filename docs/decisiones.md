@@ -154,6 +154,16 @@ Pantalla de cobro: QR pintado módulo a módulo (base para la animación), impor
 - **Verificación:** 72 pruebas de la API (12 nuevas, del admin y de las mesas), 3 de formato en el admin, `tsc` y `next build` limpios, y recorrido en navegador contra una API de prueba aparte (puerto 3100, base `mise_admin_demo`, contraseña generada) porque no leí tu `.env`.
 - **Defecto encontrado al verificar:** la píldora "Cuenta pedida" era invisible sobre la tarjeta del mismo color; ahora lleva fondo claro y borde.
 
+## 2026-12-14 · Impresión térmica (spike de la WW-POS58U)
+
+- **Transporte B primero (Print Agent en la laptop):** servicio Node que se conecta *hacia* el backend (Socket.IO, namespace `/agent`, `AGENT_TOKEN`) y manda los bytes ESC/POS crudos a la cola de Windows con `winspool.drv` (tipo de dato RAW) desde PowerShell. La impresora se queda con su controlador «Genérica / Solo texto»: no se usó Zadig ni se cambió ningún controlador. El transporte A (tableta por USB) queda para después y solo si hay tableta física.
+- **Sin dependencias para el envío:** PowerShell + Add-Type. Una cola «sin conexión» acepta trabajos y los deja esperando para siempre, así que el script revisa `WorkOffline` y falla de inmediato con el motivo; después espera a que el trabajo salga de la cola para distinguir `sent` de `printed`.
+- **Genérico y comprobable:** solo ESC @, ESC t, ESC a, ESC E, GS !, ESC d y GS v 0. **Sin corte** (probablemente no tiene cortador): cada ticket termina con avance de papel (5–6 líneas) para poder arrancarlo. **Sin QR nativo:** el QR va como imagen de 1 bit con módulos enteros (mínimo 3 puntos por módulo; con 2 el papel térmico no se lee), zona de silencio de 4 módulos (2 si no cabe) y centrado en 384 puntos; si no cabe legible, el trabajo falla en vez de imprimir un QR inútil. Las imágenes se mandan en bandas de 96 filas para no ahogar el búfer.
+- **Acentos:** página PC858 por defecto (`ESC t 19`; tiene ñ, acentos y euro) con PC850 y ASCII por variable `PRINT_CODE_PAGE`. Lo que la página no tiene se degrada a ASCII (`Ñ`→`N`, `¿`→`?`), nunca sale basura. El ticket de prueba imprime la misma línea en PC858, PC850, `ESC t 16` y `ESC t 0` para ver en el papel cuál es la correcta, y la versión sin acentos. **Pendiente de verificar en papel.**
+- **Logo en 1 bit con tramado ordenado** (192 puntos, centrado): el naranja queda como tramado medio, el durazno claro y el café macizo. La comanda no lleva logo (rapidez y papel).
+- **Qué se imprime:** comanda al confirmar (`printKitchen`), ticket final al pagar (`printReceipt`) y la cuenta a pedido (`POST /bills/:id/print`, con el QR si hay cobro vigente). El job se crea en el backend con los bytes y una vista previa; **un fallo de impresión nunca rompe la comanda ni el cobro**. El agente que se conecta tarde recibe lo encolado en los últimos 15 minutos y descarta repetidos.
+- **Resultado de la prueba en hardware:** ver `docs/impresion.md`. En esta laptop la cola «POS 58» existe pero Windows no detecta ningún dispositivo de impresión USB (la cola está sin conexión); la verificación en papel quedó pendiente de conectar y encender la impresora.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|

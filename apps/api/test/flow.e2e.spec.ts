@@ -132,7 +132,8 @@ describe('recorrido: mesa → comanda → cuenta', () => {
     const r = await request(http).post(`/api/v1/orders/${orderId}/confirm`).set(auth()).expect(201);
     expect(r.body.ticket).toMatchObject({ number: 1, tableNumber: 1, status: 'pending' });
     expect(r.body.ticket.lines.map((l: { name: string }) => l.name).sort()).toEqual(['Agua de jamaica', 'Taco de arrachera']);
-    expect(r.body.printJobs).toEqual([]);
+    expect(r.body.printJobs).toHaveLength(1); // la comanda de cocina (printKitchen es true por defecto)
+    expect(r.body.printJobs[0]).toMatchObject({ kind: 'kitchen_ticket', status: 'queued' });
     const o = (await request(http).get(`/api/v1/orders/${orderId}`).set(auth())).body;
     expect(o.lines.every((l: { state: string }) => l.state === 'sent')).toBe(true);
     const again = await request(http).post(`/api/v1/orders/${orderId}/confirm`).set(auth()).expect(409);

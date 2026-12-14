@@ -51,3 +51,13 @@ npm test           # formato de dinero y fechas
 npm run typecheck; npm run build
 ```
 Entra con el usuario `admin` y la `ADMIN_PASSWORD` del `.env` de la API. La API debe incluir `http://localhost:3001` en `CORS_ORIGINS`. `/vista-dividida` pone la tablet web (`NEXT_PUBLIC_TABLET_URL`, por defecto `http://localhost:8081`) junto al panel en vivo.
+
+### Impresora térmica (WW-POS58U, 58 mm)
+Guía y resultados de la prueba en [`docs/impresion.md`](docs/impresion.md). Resumen:
+```powershell
+cd apps/api; npm run build
+node dist/print/cli.js test --out ../../.tools/print        # genera test-PC858.bin (también --page PC850 | ASCII)
+cd ../print-agent; npm install
+node send.mjs ../../.tools/print/test-PC858.bin --printer "POS 58"   # manda los bytes crudos por el spooler
+$env:API_URL="http://localhost:3000"; $env:AGENT_TOKEN="<el mismo del backend>"; npm start   # agente en vivo
+```
