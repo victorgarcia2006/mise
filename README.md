@@ -61,3 +61,6 @@ cd ../print-agent; npm install
 node send.mjs ../../.tools/print/test-PC858.bin --printer "POS 58"   # manda los bytes crudos por el spooler
 $env:API_URL="http://localhost:3000"; $env:AGENT_TOKEN="<el mismo del backend>"; npm start   # agente en vivo
 ```
+
+### Despliegue
+Railway (API, MongoDB, admin y tableta web): [`docs/despliegue.md`](docs/despliegue.md).

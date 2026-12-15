@@ -170,6 +170,13 @@ Pantalla de cobro: QR pintado módulo a módulo (base para la animación), impor
 - **`sent`, no `printed`:** por USB solo sabemos que la impresora aceptó los datos; no se consulta su estado (papel/tapa) con DLE EOT. Un bloque que no avanza en 8 s se reporta `failed`.
 - **Cuál usar (A o B):** se decide tras la prueba en papel (ver `docs/impresion.md`). Ambos conviven: el contrato elige por `printTransport` (`usb_host`, `agent` o `preview`).
 
+## 2026-12-15 · Preparación del despliegue en Railway
+
+- **Sin Dockerfile para la API y el admin:** el constructor por defecto de Railway detecta Node y usa `npm run build` y `start`; solo se declara la salud y el reinicio en `railway.json` por servicio (Root Directory `apps/api` y `apps/admin`). `apps/admin/scripts/sync-brand.mjs` ya tolera que `packages/brand` no esté en un build aislado.
+- **Tableta web compilada aparte y servida con Caddy:** Railway no trae Flutter. `apps/tablet/deploy/prepare.ps1` compila con la URL pública de la API (`--dart-define`) y arma una carpeta con un `Dockerfile` de Caddy (SPA con `try_files`, sin caché para `index.html`) que se sube con `railway up`.
+- **Dominios por referencia entre servicios** (`${{api.RAILWAY_PUBLIC_DOMAIN}}`) para no copiar URLs a mano y que `CORS_ORIGINS` siga siendo una lista exacta, sin comodín.
+- **Las credenciales de pey las pone Víctor en Railway;** no pasan por el repo ni por el chat. Los secretos propios (JWT, contraseña del admin, tokens de reinicio y del agente) se generan al azar y viven solo en las variables del servicio.
+
 ## Pendientes con dueño
 | Pendiente | Quién |
 |---|---|

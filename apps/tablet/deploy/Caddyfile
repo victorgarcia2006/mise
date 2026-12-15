@@ -1,0 +1,11 @@
+# Sirve el Flutter Web compilado. Railway pone el puerto en $PORT.
+:{$PORT:8080} {
+	root * /srv
+	encode gzip
+	# La app es de una sola página: cualquier ruta cae en index.html.
+	try_files {path} /index.html
+	file_server
+	# index.html y el cargador nunca en caché, para que una versión nueva llegue en la siguiente visita.
+	@shell path / /index.html /flutter_bootstrap.js /flutter_service_worker.js /version.json
+	header @shell Cache-Control "no-cache"
+}
