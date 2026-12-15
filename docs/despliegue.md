@@ -4,7 +4,7 @@ Cuatro servicios en un mismo proyecto de Railway, todos desde este repositorio (
 
 | Servicio | Root Directory | Qué es | Configuración |
 |---|---|---|---|
-| `mongodb` | — | Plantilla oficial de MongoDB de Railway | — |
+| `MongoDB` | — | Plantilla oficial de MongoDB de Railway | — |
 | `api` | `apps/api` | NestJS: REST, Socket.IO y webhook de pey | `apps/api/railway.json` (salud `/api/v1/health`) |
 | `admin` | `apps/admin` | Mise Admin (Next.js) | `apps/admin/railway.json` |
 | `tablet-web` | — (se sube compilado) | Flutter Web, la demo pública de la tableta | `apps/tablet/deploy/` |
@@ -18,7 +18,7 @@ La APK de la tableta no se despliega: se instala en el dispositivo apuntando a l
 | Variable | Valor |
 |---|---|
 | `NODE_ENV` | `production` |
-| `MONGODB_URI` | `${{mongodb.MONGO_URL}}/mise?authSource=admin` |
+| `MONGODB_URI` | `${{MongoDB.MONGO_URL}}/mise?authSource=admin` (el servicio de la plantilla se llama `MongoDB`) |
 | `JWT_SECRET` | aleatorio largo (48 hex) |
 | `ADMIN_PASSWORD` | aleatorio; es la contraseña de `admin` en Mise Admin |
 | `CORS_ORIGINS` | `https://${{admin.RAILWAY_PUBLIC_DOMAIN}},https://${{tablet-web.RAILWAY_PUBLIC_DOMAIN}}` (sin comodín) |
@@ -30,9 +30,22 @@ La APK de la tableta no se despliega: se instala en el dispositivo apuntando a l
 | `PEY_BANK_ACCOUNT_ID` | si pey lo pide para la CLABE de Esteban |
 | `PEY_MAX_AMOUNT_CENTS` | `5000` (el código nunca permite más) |
 
-**`admin`**: `NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}` y `NEXT_PUBLIC_TABLET_URL=https://${{tablet-web.RAILWAY_PUBLIC_DOMAIN}}`. Son variables de *compilación*: si cambian, hay que volver a desplegar.
+**`admin`**: `PORT=3001` (el script `start` de Next usa 3001 y Railway debe enviarle el tráfico ahí; sin esto el dominio da 502), `NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}` y `NEXT_PUBLIC_TABLET_URL=https://${{tablet-web.RAILWAY_PUBLIC_DOMAIN}}`. Son variables de *compilación*: si cambian, hay que volver a desplegar.
 
 **`tablet-web`**: ninguna. La URL de la API se compila dentro del JS (`prepare.ps1`) y no es un secreto.
+
+## Estado actual (15 dic 2026): desplegado
+Proyecto `mise` en Railway, entorno `production`. Se subió con `railway up <carpeta> --path-as-root --service <servicio>` (código local, no desde GitHub).
+
+| Servicio | URL |
+|---|---|
+| API | https://api-production-c815519e.up.railway.app (salud: `/api/v1/health`) |
+| Mise Admin | https://admin-production-1fa97070.up.railway.app |
+| Tableta web | https://tablet-web-production-cc7ccd0b.up.railway.app |
+
+Verificado en lo desplegado: salud y siembra (15 platillos, 8 mesas); CORS solo para admin y tableta web; login demo; login del admin (clave mala → 401, correcta → 200; mesero → 403 en `/admin/*`); `/dev/pay` → 404; webhook sin secreto → 503; la tableta web entra como mesero y lista las 8 mesas; la pantalla de acceso del admin carga. **Pendiente:** `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` y registrar el webhook; hasta entonces el cobro responde 503.
+
+La contraseña de `admin`, `DEMO_RESET_TOKEN` y `AGENT_TOKEN` se generaron al azar y viven solo en las variables de `api` (Railway → proyecto `mise` → `api` → Variables).
 
 ## Orden
 1. Crear el proyecto y los servicios `mongodb` y `api` (con su dominio público). Sin las variables `PEY_*` la API arranca y todo funciona salvo el cobro, que responde `503 PEY_UNAVAILABLE` con un mensaje claro.
