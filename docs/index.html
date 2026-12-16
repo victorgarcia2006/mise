@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MISE · Comanda con cobro CoDi</title>
+<meta name="description" content="MISE: comanda para restaurantes con cobro por QR de CoDi, cuentas separadas, propina y un solo ticket. Hackatón México 2026.">
+<style>
+:root{--ink:#14171f;--soft:#5b6270;--bg:#fbf8f3;--card:#fff;--line:#e6dfd3;--accent:#e8845a;--dark:#14171f}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 "Source Sans 3",system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.15;margin:0 0 .5em}
+h1{font-size:clamp(2.4rem,6vw,4rem)} h2{font-size:clamp(1.6rem,3.5vw,2.2rem)} h3{font-size:1.2rem}
+a{color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+header{background:var(--dark);color:#fff;padding:72px 0 64px}
+header .tag{color:var(--accent);letter-spacing:.14em;text-transform:uppercase;font-size:.8rem}
+header p{max-width:640px;color:#d9dce3;font-size:1.15rem}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-block;padding:13px 22px;border-radius:999px;text-decoration:none;font-weight:600;border:1.5px solid #fff;color:#fff}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#14171f}
+section{padding:56px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card p{color:var(--soft);margin:0}
+.num{font-family:Marcellus,serif;color:var(--accent);font-size:1.6rem}
+.alt{background:#f3ede3}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f3ede3}
+code{background:#efe9de;padding:2px 6px;border-radius:6px;font-size:.92em}
+footer{background:var(--dark);color:#b7bcc8;padding:34px 0;font-size:.95rem}
+.note{border-left:4px solid var(--accent);padding:6px 16px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="tag">Hackatón México 2026 · pey + CoDi</div>
+<h1>MISE</h1>
+<p>La comanda del restaurante y el cobro con CoDi en una sola tableta. El mesero toma el pedido, divide la cuenta como pida la mesa y cada comensal paga escaneando su propio QR, sin comisión de terminal.</p>
+<div class="btns">
+<a class="btn main" href="https://tablet-web-production-cc7ccd0b.up.railway.app">Abrir la demo</a>
+<a class="btn" href="https://www.youtube.com/watch?v=Yz0seyA1ZMA">Ver el video (3 min)</a>
+<a class="btn" href="https://github.com/victorgarcia2006/mise">Código en GitHub</a>
+</div>
+</div>
+</header>
+
+<section>
+<div class="wrap">
+<h2>El problema</h2>
+<p>En muchos restaurantes pequeños la comanda va en papel, la cuenta se calcula a mano y separarla entre varios comensales es lento y propenso a errores. Cobrar con tarjeta cuesta comisión en cada venta, y la propina se reparte "a ojo".</p>
+</div>
+</section>
+
+<section class="alt">
+<div class="wrap">
+<h2>Cómo funciona</h2>
+<div class="grid">
+<div class="card"><div class="num">1</div><h3>Comanda</h3><p>El mesero abre la mesa y agrega platillos desde la tableta. Cada uno se puede asignar a un comensal o dejar como compartido. Cocina recibe el pedido en tiempo real.</p></div>
+<div class="card"><div class="num">2</div><h3>Cuenta</h3><p>Una sola cuenta, partes iguales o por comensal, con propina de 0, 10, 15, 20 % u otro monto. La propina se reparte proporcional sin perder centavos.</p></div>
+<div class="card"><div class="num">3</div><h3>Cobro CoDi</h3><p>Cada cuenta genera su propio QR con su monto y su propina. Se pueden mostrar todos a la vez. También se cobra en efectivo o tarjeta.</p></div>
+<div class="card"><div class="num">4</div><h3>Ticket único</h3><p>Cuando se paga la última cuenta se imprime un solo ticket de toda la mesa, con las cuentas separadas adentro, y la mesa se libera.</p></div>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<h2>Por qué CoDi</h2>
+<p>El restaurante cobra por transferencia directa a su cuenta a través de la API de pey: el pago se confirma por webhook firmado y no hay terminal ni comisión por venta con tarjeta. El ahorro es parte de la propuesta: cada cobro con CoDi es dinero que el negocio no entrega en comisiones.</p>
+<p class="note">Mientras se activa la cuenta CoDi de pruebas en pey, la demo pública puede mostrar el cobro con QR simulado en el video. El flujo completo de cuentas separadas, propina y cierre está cubierto por pruebas automáticas.</p>
+</div>
+</section>
+
+<section class="alt">
+<div class="wrap">
+<h2>Qué se construyó</h2>
+<table>
+<tr><th>Pieza</th><th>Detalle</th></tr>
+<tr><td>Tableta del mesero</td><td>Flutter (Android y web). Comanda, mesas, cobro por cuentas, impresión por USB.</td></tr>
+<tr><td>API</td><td>NestJS + MongoDB + Socket.IO. Subcuentas, reparto exacto de monto y propina, webhook de pey con firma, conciliación.</td></tr>
+<tr><td>Panel admin</td><td>Next.js. Ventas, pagos y cierre separados por CoDi, efectivo, tarjeta y propinas.</td></tr>
+<tr><td>Despliegue</td><td>Railway. Las credenciales de pey viven solo en variables del servidor, nunca en el código.</td></tr>
+<tr><td>Pruebas</td><td>122 pruebas de la API y 15 de la tableta, incluyendo cuentas separadas, propina y pago mixto.</td></tr>
+</table>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<h2>Pruébalo</h2>
+<ol>
+<li>Abre la <a href="https://tablet-web-production-cc7ccd0b.up.railway.app">demo</a> y entra como <code>demo</code> (sin contraseña).</li>
+<li>Abre una mesa, agrega platillos y asigna comensales.</li>
+<li>Toca <b>Cobrar la cuenta</b>, elige cómo dividir, la propina y si se imprime el ticket.</li>
+<li>Cada cuenta muestra su QR de CoDi; también puedes marcar efectivo o tarjeta.</li>
+</ol>
+<p class="note">Tope de $100 por QR. Los cobros CoDi son reales (pey no tiene sandbox): usa montos de $1 o menos.</p>
+</div>
+</section>
+
+<footer>
+<div class="wrap">
+MISE · Hackatón México 2026 (SpaceXAI, pey, AI Builders México). Esteban Guerrero y Víctor García.<br>
+<a href="https://github.com/victorgarcia2006/mise">github.com/victorgarcia2006/mise</a>
+</div>
+</footer>
+</body>
+</html>
