@@ -7,7 +7,7 @@ import { Model, Types } from 'mongoose';
 import type { Namespace, Socket } from 'socket.io';
 import { AppError } from './common/errors';
 import { config } from './config';
-import { toBill, toTicket } from './mappers';
+import { toBill, toPart, toTicket } from './mappers';
 import { RealtimeGateway } from './realtime';
 import { Bill, Payment, PrintJob, PrintJobDoc, Setting } from './schemas';
 import { TEST_QR_STRING, billTicket, kitchenTicket, testTicket, type Built } from './print/tickets';
@@ -92,32 +92,47 @@ export class PrintService {
     return job ? [job] : [];
   }
 
-  /** Ticket final al confirmarse el pago (si `printReceipt`). */
-  async forReceipt(bill: ReturnType<typeof toBill>, payment: { paidAt?: string; peyTransactionId?: string }) {
-    if (!(await this.prefs()).printReceipt) return [];
+  /** Ticket final al confirmarse el pago de TODA la cuenta (si `printReceipt` y la respuesta a "¿ticket impreso?" no fue no). Uno solo, con las cuentas separadas dentro. */
+  async forReceipt(bill: ReturnType<typeof toBill>, info: { paidAt?: string; refs?: Record<string, string | undefined> }) {
+    if (!(await this.prefs()).printReceipt || bill.printTicket === false) return [];
     const job = await this.safe('el ticket final', () =>
-      this.enqueue('receipt', billTicket({ ...bill, createdAt: bill.paidAt ?? new Date() }, { paid: { paidAt: payment.paidAt ?? bill.paidAt ?? new Date().toISOString(), transactionId: payment.peyTransactionId } }, this.opts()), { billId: bill.id }),
+      this.enqueue('receipt', billTicket(this.input(bill, info.refs, info.paidAt ?? bill.paidAt), { paid: { paidAt: info.paidAt ?? bill.paidAt ?? new Date().toISOString() } }, this.opts()), { billId: bill.id }),
     );
     return job ? [job] : [];
   }
 
-  /** La cuenta a pedido: con el QR de cobro si hay uno vigente, como comprobante si ya está pagada. */
+  private input(bill: ReturnType<typeof toBill>, refs: Record<string, string | undefined> = {}, createdAt?: string | Date) {
+    return {
+      number: bill.number,
+      tableNumber: bill.tableNumber,
+      createdAt: createdAt ?? new Date(),
+      lines: bill.lines,
+      totalCents: bill.totalCents,
+      tipCents: bill.tipCents,
+      parts: bill.parts.map((p: ReturnType<typeof toPart>) => ({ label: p.label, items: p.items, subtotalCents: p.subtotalCents, tipCents: p.tipCents, totalCents: p.totalCents, status: p.status, method: p.method, ref: refs[p.id] })),
+    };
+  }
+
+  /** La cuenta a pedido: con los QR de cobro vigentes, o como comprobante si ya está pagada. */
   async printBill(billId: string) {
     if (!Types.ObjectId.isValid(billId)) throw new NotFoundException();
     const bill = await this.bills.findById(billId);
     if (!bill) throw new AppError('NOT_FOUND', 'No existe esa cuenta.');
     const dto = toBill(bill);
-    const pay = bill.currentPaymentId ? await this.payments.findById(bill.currentPaymentId) : null;
-    const built = billTicket(
-      { ...dto, createdAt: (bill as any).createdAt ?? new Date() },
-      bill.status === 'paid' && pay
-        ? { paid: { paidAt: pay.paidAt ?? bill.paidAt ?? new Date(), transactionId: pay.peyTransactionId } }
-        : pay && pay.status === 'pending' && pay.qrString && (!pay.expiresAt || pay.expiresAt > new Date())
-          ? { qr: { qrString: pay.qrString, expiresAt: pay.expiresAt } }
-          : {},
-      this.opts(),
-    );
-    return this.enqueue('receipt', built, { billId });
+    const pays = await this.payments.find({ billId: bill._id }).sort({ createdAt: 1 });
+    const refs: Record<string, string | undefined> = {};
+    for (const p of pays) if (p.status === 'paid' && p.partId) refs[String(p.partId)] = p.peyTransactionId;
+    const live = pays.filter((p) => p.status === 'pending' && p.qrString && (!p.expiresAt || p.expiresAt > new Date()));
+    const input = this.input(dto, refs, (bill as any).createdAt ?? new Date());
+    let extras: Parameters<typeof billTicket>[1] = {};
+    if (bill.status === 'paid') extras = { paid: { paidAt: bill.paidAt ?? new Date() } };
+    else if (live.length > 0) {
+      const labelOf = (partId?: Types.ObjectId) => dto.parts.find((x: ReturnType<typeof toPart>) => x.id === String(partId))?.label ?? 'Cuenta';
+      extras = dto.parts.length > 1
+        ? { qrs: live.map((p) => ({ label: labelOf(p.partId), qrString: p.qrString!, expiresAt: p.expiresAt })) }
+        : { qr: { qrString: live[0].qrString!, expiresAt: live[0].expiresAt } };
+    }
+    return this.enqueue('receipt', billTicket(input, extras, this.opts()), { billId });
   }
 
   /** Ticket de prueba (spike): ancho, estilos, acentos en varias páginas, logo y QR. */

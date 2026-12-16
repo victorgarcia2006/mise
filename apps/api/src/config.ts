@@ -8,8 +8,8 @@ const int = (v: string | undefined, d: number) => {
   return Number.isFinite(n) ? n : d;
 };
 
-/** Tope absoluto del cobro CoDi en centavos (contrato D5: 5000, siempre). El entorno solo puede bajarlo. */
-export const PAY_LIMIT_HARD_CENTS = 5000;
+/** Tope absoluto de CADA cobro CoDi (cada QR) en centavos: 10000 = $100 (contrato D5, subido el 15-dic). El entorno solo puede bajarlo. */
+export const PAY_LIMIT_HARD_CENTS = 10000;
 
 const corsOrigins = (env.CORS_ORIGINS ?? '')
   .split(',')
@@ -53,7 +53,7 @@ export const config = {
     /** Solo desarrollo: cliente falso que no llama a pey y permite "pagar" con /dev/pay. */
     simulate: peySimulate,
   },
-  qrPerMin: int(env.QR_RATE_LIMIT_PER_MIN, 5),
-  qrPerHour: int(env.QR_RATE_LIMIT_PER_HOUR, 30),
+  qrPerMin: int(env.QR_RATE_LIMIT_PER_MIN, 12),
+  qrPerHour: int(env.QR_RATE_LIMIT_PER_HOUR, 80),
   payLimitCents: Math.min(int(env.PEY_MAX_AMOUNT_CENTS, PAY_LIMIT_HARD_CENTS), PAY_LIMIT_HARD_CENTS),
 };

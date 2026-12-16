@@ -73,6 +73,9 @@ No se usa Tailwind: los tokens de `packages/brand/tokens.css` (copiados con `npm
 ## Herramientas de verificación (no son dependencias del proyecto)
 - **OpenCV (`opencv-python-headless`)**, Apache-2.0, en un entorno virtual aislado en `.tools/venv-qr/` (no se versiona). Solo decodifica el QR de las capturas y extrae fotogramas de la grabación del emulador, para comprobar con un lector independiente que el QR es escaneable.
 
+## Cuentas separadas, propina y método de pago
+Construido durante el hackatón (15 de diciembre): `apps/api/src/split.ts` (reparto exacto de la cuenta y la propina), subcuentas y cobros por subcuenta en `apps/api/src/payments.ts`, pantallas de cobro en `apps/tablet/lib/screens/checkout_screen.dart`. Sin paquetes nuevos. Efectivo y tarjeta son confirmaciones manuales del mesero: no hay integración con terminal de tarjeta.
+
 ## Real contra simulado en el cobro
 - **Real (código del proyecto):** creación del QR, firma y webhook, idempotencia, expiración, pago tardío, conciliación, respaldo por consulta.
 - **Aún no ejercitado contra pey de verdad:** falta la API key. Las pruebas usan un cliente de pey falso que imita los esquemas de la especificación OpenAPI de pey (2026-10-20).

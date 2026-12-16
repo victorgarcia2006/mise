@@ -86,17 +86,19 @@ class Api {
 
   Future<Order> order(String id) async => Order(await _send('GET', '/orders/$id') as Json);
 
-  Future<Order> addLine(String orderId, String menuItemId, {int quantity = 1, String? comment}) async => Order(
+  Future<Order> addLine(String orderId, String menuItemId, {int quantity = 1, String? comment, int? diner}) async => Order(
       await _send('POST', '/orders/$orderId/lines', body: {
         'menuItemId': menuItemId,
         'quantity': quantity,
         if (comment != null && comment.isNotEmpty) 'comment': comment,
+        'diner': ?diner,
       }) as Json);
 
-  Future<Order> patchLine(String orderId, String lineId, {int? quantity, String? comment}) async => Order(
+  Future<Order> patchLine(String orderId, String lineId, {int? quantity, String? comment, int? diner, bool clearDiner = false}) async => Order(
       await _send('PATCH', '/orders/$orderId/lines/$lineId', body: {
         'quantity': ?quantity,
         'comment': ?comment,
+        if (clearDiner) 'diner': null else if (diner != null) 'diner': diner,
       }) as Json);
 
   Future<Order> removeLine(String orderId, String lineId) async =>
@@ -121,6 +123,19 @@ class Api {
     final r = await _send('POST', '/bills/$billId/pay/codi', body: null, headers: {'Idempotency-Key': key}) as Json;
     return PaymentInfo({...(r['payment'] as Json), 'qr': r['qr']});
   }
+
+  /// Configura la cuenta: cómo se divide (`none` | `equal` | `diners`), la propina y si se imprime el ticket.
+  Future<Bill> checkout(String billId, Json body) async => Bill(await _send('POST', '/bills/$billId/checkout', body: body) as Json);
+
+  /// QR de CoDi de una subcuenta.
+  Future<PaymentInfo> payPartCodi(String billId, String partId, String key) async {
+    final r = await _send('POST', '/bills/$billId/parts/$partId/pay/codi', body: null, headers: {'Idempotency-Key': key}) as Json;
+    return PaymentInfo({...(r['payment'] as Json), 'qr': r['qr']});
+  }
+
+  /// Efectivo o tarjeta: el mesero confirma que ya cobró la subcuenta.
+  Future<void> payPartManual(String billId, String partId, String method) async =>
+      _send('POST', '/bills/$billId/parts/$partId/pay/manual', body: {'method': method});
 
   Future<PaymentInfo> payment(String id) async => PaymentInfo(await _send('GET', '/payments/$id') as Json);
 

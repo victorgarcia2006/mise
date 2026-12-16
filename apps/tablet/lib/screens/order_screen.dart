@@ -4,7 +4,7 @@ import 'package:mise_brand/mise_tokens.dart';
 import '../models.dart';
 import '../state.dart';
 import '../widgets/common.dart';
-import 'pay_screen.dart';
+import 'checkout_screen.dart';
 
 class OrderScreen extends StatefulWidget {
   const OrderScreen({super.key, required this.state});
@@ -43,23 +43,14 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<void> _pay() async {
     final b = s.bill;
     if (b == null) return;
-    if (b.status == 'paying' && b.payment?.pending == true) {
-      s.resumePayment();
-    } else {
-      final ok = await s.startPayment();
-      if (!ok) {
-        final e = s.takeError();
-        if (e != null && mounted) _toast(e);
-        return;
-      }
-    }
+    // Con una subcuenta ya en cobro o pagada la división ya no cambia: directo a cobrar.
+    final paid = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => b.locked ? PartsScreen(state: s) : CheckoutScreen(state: s)),
+    );
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PayScreen(state: s)));
-    if (!mounted) return;
-    if (s.payment?.paid == true) {
+    if (paid == true || s.bill?.status == 'paid') {
       Navigator.of(context).pop(); // cuenta pagada: de vuelta a las mesas
     } else {
-      s.clearPayment();
       final fresh = await s.refreshBill();
       if (!fresh && mounted) _toast(s.takeError() ?? 'No se pudo actualizar la cuenta.');
     }
@@ -156,7 +147,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 child: ColoredBox(
                   color: MiseSemantic.superficie,
                   child: billing
-                      ? _BillPanel(bill: s.bill!, busy: s.busy, blockedReason: s.payBlockedReason(s.bill!), onPay: _pay, onVoid: _voidBill)
+                      ? _BillPanel(bill: s.bill!, busy: s.busy, blockedReason: null, onPay: _pay, onVoid: _voidBill)
                       : _OrderPanel(
                           order: order,
                           busy: s.busy,
@@ -164,6 +155,9 @@ class _OrderScreenState extends State<OrderScreen> {
                           onComment: _editComment,
                           onSend: _send,
                           onBill: _bill,
+                          selectedDiner: s.currentDiner,
+                          onSelectDiner: s.selectDiner,
+                          onLineDiner: (l, d) => _guard(() => s.setLineDiner(l, d)),
                         ),
                 ),
               ),
@@ -259,6 +253,9 @@ class _OrderPanel extends StatelessWidget {
     required this.onComment,
     required this.onSend,
     required this.onBill,
+    required this.selectedDiner,
+    required this.onSelectDiner,
+    required this.onLineDiner,
   });
   final Order order;
   final bool busy;
@@ -266,6 +263,19 @@ class _OrderPanel extends StatelessWidget {
   final void Function(OrderLine) onComment;
   final VoidCallback onSend;
   final VoidCallback onBill;
+  final int? selectedDiner;
+  final void Function(int?) onSelectDiner;
+  final void Function(OrderLine, int?) onLineDiner;
+
+  /// Cuántos comensales se ofrecen: los de la mesa, o más si ya hay platillos de un comensal mayor.
+  int get dinerCount {
+    var n = order.guests ?? 2;
+    for (final l in order.lines) {
+      final d = l.diner;
+      if (d != null && d > n) n = d;
+    }
+    return n.clamp(1, 12);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +287,25 @@ class _OrderPanel extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(MiseSpace.s6, MiseSpace.s6, MiseSpace.s6, MiseSpace.s3),
           child: Text('Pedido', style: Theme.of(context).textTheme.titleLarge),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(MiseSpace.s6, 0, MiseSpace.s6, MiseSpace.s3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Lo que agregues es para:', style: MiseType.caption.copyWith(color: MiseSemantic.textoSuave)),
+              const SizedBox(height: MiseSpace.s2),
+              Wrap(
+                spacing: MiseSpace.s3,
+                runSpacing: MiseSpace.s2,
+                children: [
+                  ChoiceChip(label: const Text('Compartido'), selected: selectedDiner == null, onSelected: (_) => onSelectDiner(null)),
+                  for (var i = 1; i <= dinerCount; i++)
+                    ChoiceChip(label: Text('Comensal $i'), selected: selectedDiner == i, onSelected: (_) => onSelectDiner(i)),
+                ],
+              ),
+            ],
+          ),
         ),
         Expanded(
           child: empty
@@ -291,7 +320,7 @@ class _OrderPanel extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: MiseSpace.s6),
                   itemCount: order.lines.length,
                   separatorBuilder: (_, _) => const Divider(height: 1, color: MiseSemantic.borde),
-                  itemBuilder: (_, i) => _LineRow(line: order.lines[i], onQty: onQty, onComment: onComment),
+                  itemBuilder: (_, i) => _LineRow(line: order.lines[i], onQty: onQty, onComment: onComment, dinerCount: dinerCount, onDiner: onLineDiner),
                 ),
         ),
         const Divider(height: 1, color: MiseSemantic.borde),
@@ -329,10 +358,12 @@ class _OrderPanel extends StatelessWidget {
 }
 
 class _LineRow extends StatelessWidget {
-  const _LineRow({required this.line, required this.onQty, required this.onComment});
+  const _LineRow({required this.line, required this.onQty, required this.onComment, required this.dinerCount, required this.onDiner});
   final OrderLine line;
   final void Function(OrderLine, int) onQty;
   final void Function(OrderLine) onComment;
+  final int dinerCount;
+  final void Function(OrderLine, int?) onDiner;
 
   @override
   Widget build(BuildContext context) {
@@ -348,6 +379,7 @@ class _LineRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(line.name, style: MiseType.bodyLarge.copyWith(fontWeight: FontWeight.w600)),
+                _DinerTag(line: line, count: dinerCount, onDiner: onDiner),
                 if (line.sent) Text('En cocina', style: MiseType.caption.copyWith(color: MiseSemantic.estadoExito)),
                 if (hasComment) Text(line.comment!, style: MiseType.body.copyWith(color: MiseSemantic.textoSuave, fontStyle: FontStyle.italic)),
                 if (!line.sent) ...[
@@ -372,6 +404,33 @@ class _LineRow extends StatelessWidget {
           ),
           Text(money(line.totalCents), style: MiseType.figure),
         ],
+      ),
+    );
+  }
+}
+
+/// A quién pertenece el platillo. Mientras no se envía a cocina se puede cambiar.
+class _DinerTag extends StatelessWidget {
+  const _DinerTag({required this.line, required this.count, required this.onDiner});
+  final OrderLine line;
+  final int count;
+  final void Function(OrderLine, int?) onDiner;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = line.diner == null ? 'Compartido' : 'Comensal ${line.diner}';
+    final text = Text(label, style: MiseType.caption.copyWith(color: MiseSemantic.textoSuave));
+    if (line.sent) return text;
+    return PopupMenuButton<int>(
+      tooltip: 'Cambiar de comensal',
+      onSelected: (v) => onDiner(line, v == 0 ? null : v),
+      itemBuilder: (_) => [
+        const PopupMenuItem<int>(value: 0, child: Text('Compartido')),
+        for (var i = 1; i <= count; i++) PopupMenuItem<int>(value: i, child: Text('Comensal $i')),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: MiseSpace.s2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [text, const Icon(Icons.arrow_drop_down, size: 18, color: MiseSemantic.textoSuave)]),
       ),
     );
   }
@@ -515,17 +574,34 @@ class _BillPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (bill.tipCents > 0) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Consumo', style: MiseType.body),
+                      Text(money(bill.totalCents), style: MiseType.figure),
+                    ],
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Propina', style: MiseType.body),
+                      Text(money(bill.tipCents), style: MiseType.figure),
+                    ],
+                  ),
+                  const SizedBox(height: MiseSpace.s3),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Total', style: MiseType.bodyLarge),
-                    Text(money(bill.totalCents), style: MiseType.figureLarge.copyWith(fontSize: 40, height: 1.1)),
+                    Text(money(bill.grandTotalCents), style: MiseType.figureLarge.copyWith(fontSize: 40, height: 1.1)),
                   ],
                 ),
                 const SizedBox(height: MiseSpace.s5),
                 FilledButton(
-                  onPressed: busy || (blockedReason != null && bill.status != 'paying') ? null : onPay,
-                  child: Text(busy ? 'Generando código…' : bill.status == 'paying' ? 'Ver cobro en curso' : 'Pagar con CoDi'),
+                  onPressed: busy ? null : onPay,
+                  child: Text(busy ? 'Un momento…' : bill.locked ? 'Continuar el cobro' : 'Cobrar la cuenta'),
                 ),
                 if (blockedReason != null && bill.status != 'paying')
                   Padding(
@@ -534,7 +610,7 @@ class _BillPanel extends StatelessWidget {
                         textAlign: TextAlign.center, style: MiseType.body.copyWith(color: MiseSemantic.estadoAviso)),
                   ),
                 const SizedBox(height: MiseSpace.s3),
-                OutlinedButton(onPressed: busy || bill.status == 'paying' ? null : onVoid, child: const Text('Anular cuenta')),
+                OutlinedButton(onPressed: busy || bill.locked || bill.status == 'paying' ? null : onVoid, child: const Text('Anular cuenta')),
               ],
             ),
           ),

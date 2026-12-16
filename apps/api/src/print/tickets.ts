@@ -61,23 +61,46 @@ export function kitchenTicket(t: KitchenInput, o: TicketOptions): Built {
 
 // ---------------------------------------------------------------------------------------- cuenta y ticket final
 
+export interface BillPartInput {
+  label: string;
+  items: { quantity: number; name: string; unitPriceCents: number; totalCents: number }[];
+  subtotalCents: number;
+  tipCents: number;
+  totalCents: number;
+  status: string;
+  method?: 'codi' | 'cash' | 'card';
+  /** Referencia de la transacción CoDi (solo si se pagó con CoDi). */
+  ref?: string;
+}
+
 export interface BillInput {
   number: number;
   tableNumber: number;
   createdAt: string | Date;
   lines: { quantity: number; name: string; unitPriceCents: number; totalCents: number; comment?: string }[];
+  /** Consumo, sin propina. */
   totalCents: number;
+  tipCents?: number;
+  /** Si hay más de una, el ticket las lista separadas (un solo ticket para toda la mesa). */
+  parts?: BillPartInput[];
 }
 
 export interface BillExtras {
   /** Si la cuenta tiene un cobro CoDi vigente: se imprime su QR como imagen. */
   qr?: { qrString: string; expiresAt?: string | Date };
+  /** Cuentas separadas con cobro vigente: un QR por subcuenta, rotulado. */
+  qrs?: { label: string; qrString: string; expiresAt?: string | Date }[];
   /** Si ya se pagó: se imprime como comprobante. */
   paid?: { paidAt: string | Date; transactionId?: string };
 }
 
+const METHOD_NAME = { codi: 'CoDi', cash: 'efectivo', card: 'tarjeta' } as const;
+
 export function billTicket(b: BillInput, x: BillExtras, o: TicketOptions): Built {
   const p = new EscPos(o.page);
+  const tip = b.tipCents ?? 0;
+  const parts = b.parts ?? [];
+  const split = parts.length > 1;
   header(p, o);
   p.line(stamp(b.createdAt)).line(`Cuenta ${b.number}  -  Mesa ${b.tableNumber}`).align('left').rule();
   for (const l of b.lines) {
@@ -86,13 +109,47 @@ export function billTicket(b: BillInput, x: BillExtras, o: TicketOptions): Built
     if (l.comment) for (const row of p.wrap(`>> ${l.comment}`, p.cols - 3)) p.line(`   ${row}`);
   }
   p.rule();
-  p.bold(true).size(2).row('TOTAL', money(b.totalCents)).size(1).bold(false).rule();
+  if (tip > 0) {
+    p.row('Subtotal', money(b.totalCents));
+    p.row('Propina', money(tip));
+  }
+  p.bold(true).size(2).row('TOTAL', money(b.totalCents + tip)).size(1).bold(false).rule();
+
+  if (split) {
+    p.align('center').bold(true).line(`CUENTAS SEPARADAS (${parts.length})`).bold(false).align('left');
+    for (const part of parts) {
+      p.rule('-');
+      p.bold(true).row(part.label, money(part.totalCents)).bold(false);
+      for (const it of part.items) p.row(`  ${it.quantity > 1 ? `${it.quantity}x ` : ''}${it.name}`, money(it.totalCents));
+      if (part.tipCents > 0) p.row('  Propina', money(part.tipCents));
+      if (part.status === 'paid' && part.method) {
+        p.line(`  Pagado con ${METHOD_NAME[part.method]}`);
+        if (part.ref) for (const row of p.wrap(`  Ref. ${part.ref}`, p.cols)) p.line(row);
+      }
+    }
+    p.rule();
+  }
 
   if (x.paid) {
     p.align('center').bold(true).size(2).line('PAGADO').size(1).bold(false);
-    p.line(`con CoDi, ${stamp(x.paid.paidAt)}`);
-    if (x.paid.transactionId) for (const row of p.wrap(`Ref. ${x.paid.transactionId}`)) p.line(row);
+    if (!split) {
+      const only = parts[0];
+      p.line(`con ${METHOD_NAME[only?.method ?? 'codi']}, ${stamp(x.paid.paidAt)}`);
+      const ref = only?.ref ?? x.paid.transactionId;
+      if (ref) for (const row of p.wrap(`Ref. ${ref}`)) p.line(row);
+    } else {
+      p.line(stamp(x.paid.paidAt));
+    }
     p.line().line('Gracias por su visita');
+  } else if (x.qrs?.length) {
+    for (const q of x.qrs) {
+      const bm = qrBitmap(q.qrString);
+      p.align('center').bold(true).line(`Paga con CoDi: ${q.label}`).bold(false);
+      p.image(bm.bitmap, `[QR de cobro ${q.label} ${bm.modules}x${bm.modules} módulos]`);
+      if (q.expiresAt) p.line(`Vigente hasta las ${hour(q.expiresAt)}`);
+      p.line();
+    }
+    p.line('Escanea desde la app de tu banco');
   } else if (x.qr) {
     const q = qrBitmap(x.qr.qrString);
     p.align('center').bold(true).line('Paga con CoDi').bold(false);

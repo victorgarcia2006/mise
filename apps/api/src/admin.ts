@@ -74,7 +74,7 @@ export class AdminService implements OnModuleInit {
     const { date: d, from, to } = dayRange(date);
     const [paid, openTables, pending, preparing, ready] = await Promise.all([
       this.payments.aggregate<{ _id: null; total: number; n: number }>([
-        { $match: { status: 'paid', paidAt: { $gte: from, $lt: to } } },
+        { $match: { status: 'paid', method: 'codi_qr', paidAt: { $gte: from, $lt: to } } },
         { $group: { _id: null, total: { $sum: '$amountCents' }, n: { $sum: 1 } } },
       ]),
       this.tables.countDocuments({ status: { $ne: 'free' } }),
@@ -142,16 +142,19 @@ export class AdminService implements OnModuleInit {
     for (const b of paidBills) {
       if (!withPayment.has(String(b._id))) {
         differences.push({
-          type: 'closed_bill_without_payment', billId: String(b._id), expectedCents: b.totalCents,
-          note: `La cuenta ${b.number} está cerrada, pero no hay un cobro CoDi pagado que la respalde.`,
+          type: 'closed_bill_without_payment', billId: String(b._id), expectedCents: b.totalCents + (b.tipCents ?? 0),
+          note: `La cuenta ${b.number} está cerrada, pero no hay un cobro pagado que la respalde.`,
         });
       }
     }
 
     return {
       date: d,
-      codiPaidCents: paidPayments.reduce((s, p) => s + p.amountCents, 0),
-      closedBillsCents: paidBills.reduce((s, b) => s + b.totalCents, 0),
+      codiPaidCents: paidPayments.filter((p) => p.method === 'codi_qr').reduce((s, p) => s + p.amountCents, 0),
+      cashPaidCents: paidPayments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amountCents, 0),
+      cardPaidCents: paidPayments.filter((p) => p.method === 'card').reduce((s, p) => s + p.amountCents, 0),
+      tipsCents: paidBills.reduce((s, b) => s + (b.tipCents ?? 0), 0),
+      closedBillsCents: paidBills.reduce((s, b) => s + b.totalCents + (b.tipCents ?? 0), 0),
       differences,
     };
   }

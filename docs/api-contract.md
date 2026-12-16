@@ -321,10 +321,35 @@ El cliente no envía eventos de negocio; todo cambio va por REST. Solo `ping`/`p
 ## 8. Decisiones (resueltas por Víctor el 13 de diciembre de 2026)
 
 - **D1**: opción **(c)**: Esteban registra su CLABE hoy y se entrega con la cuenta de pruebas de pey (solo $0.01; esos pagos no se devuelven). Si Esteban responde que el registro avanzó o ya está `ACTIVE`, se cambia `PEY_BANK_ACCOUNT_ID`. Pendiente: la respuesta de Esteban.
-- **D2**: sí. Precios con IVA incluido, sin propina.
+- **D2**: sí. Precios con IVA incluido. **Actualizado el 15-dic (v0.3): la propina sí existe**, se suma al monto del cobro y se reparte entre las subcuentas (ver apéndice v0.3).
 - **D3**: desplegar primero en Railway, **una sola API key**, un solo ambiente. El webhook de la key apunta al backend desplegado.
 - **D4**: Socket.IO (`socket_io_client` en Flutter).
-- **D5**: tope `PEY_MAX_AMOUNT_CENTS=5000` **siempre**, también en la demo pública y en el video. Consecuencia: los precios del menú de demostración son bajos para que una cuenta típica no pase de $50.00.
+- **D5**: tope por QR `PEY_MAX_AMOUNT_CENTS` (**subido de 5000 a 10000 el 15-dic**, $100 por código) **siempre**, también en la demo pública y en el video. Consecuencia: los precios del menú de demostración son bajos para que una cuenta típica no pase de $50.00.
 - **D6**: sí. `/auth/demo` sin contraseña para el mesero; el admin con usuario fijo documentado en `docs/instrucciones-de-prueba.md`.
 
 **Fuera de este contrato (no se implementa en esta fase)**: notificación push CoDi (`POST /codi/pn`), links de pago, registro de cuentas bancarias por API, pago con tarjeta.
+
+---
+
+## Apéndice v0.3 (15 dic 2026): cuentas separadas, propina y método de pago
+
+**Tope:** el máximo de **cada QR** es 10000 centavos ($100.00), siempre (antes 5000). Es por cobro, no por cuenta: una cuenta separada puede sumar más de $100 si cada subcuenta cabe. Límites de frecuencia por defecto: 12 QR por minuto por usuario y 80 por hora en total (al separar una cuenta se generan varios QR seguidos).
+
+**Modelo.** `OrderLine.diner` y `BillLine.diner` (1..50, `null` = compartido). `Bill` suma `tipCents`, `tipPercent`, `printTicket` (`true`/`false`/sin valor), `parts[]` y, en los DTO, `grandTotalCents = totalCents + tipCents`. `totalCents` sigue siendo el consumo sin propina. Subcuenta (`BillPart`): `{ id, label, diner?, items[], subtotalCents, tipCents, totalCents, status: open|paying|paid, method?: codi|cash|card, paymentId?, paidAt? }`. Toda cuenta tiene al menos una subcuenta ("Cuenta completa", sin propina) en cuanto se cobra. `Payment` suma `partId` y `method` ahora es `codi_qr | cash | card`.
+
+**Endpoints nuevos**
+| Endpoint | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /orders/:id/lines` y `PATCH /orders/:id/lines/:lineId` | suman `diner?: 1..50` (en PATCH, `null` = compartido) | `Order` |
+| `POST /bills/:id/checkout` | `{ mode: 'none'\|'equal'\|'diners', n?: 2..12, tipPercent?: 0..100, tipCents?: int, printTicket?: bool, assignments?: [{ lineIndex, diner\|null }] }` | `Bill` con `parts`. `409 PAYMENT_IN_PROGRESS` si alguna subcuenta ya tiene cobro en curso o pagado. `422` si `diners` sin ningún platillo asignado, o si la propina supera el consumo. Se puede repetir hasta entonces. |
+| `POST /bills/:id/parts/:partId/pay/codi` | cabecera `Idempotency-Key` | igual que `/bills/:id/pay/codi` (que sigue existiendo y solo sirve con una subcuenta) |
+| `POST /bills/:id/parts/:partId/pay/manual` | `{ method: 'cash'\|'card' }` | `201 { payment, bill }`. No llama a pey. `409` si esa subcuenta tiene un QR en curso (cancélalo primero). |
+| `GET /bills/:id` | – | `Bill` + `payment` + `payments[]` (el último cobro de cada subcuenta, con su QR si está pendiente) |
+
+**Reparto.** `equal`: el consumo se reparte en `n` partes que difieren a lo más en un centavo. `diners`: cada comensal paga lo suyo; lo compartido (`diner = null`) se divide a partes iguales entre los comensales con platillos. La **propina** (`tipPercent` sobre el consumo, o `tipCents` fijo) se reparte en proporción al consumo de cada subcuenta con el método del mayor residuo, así que la suma es exacta. El monto de cada QR es `subtotal + propina` de su subcuenta.
+
+**Cierre.** La cuenta pasa a `paid`, el pedido se cierra y la mesa se libera solo cuando **todas** las subcuentas están pagadas. `payment.paid` (Socket.IO) trae `partId` y `billPaid`. Mientras falten, la cuenta vuelve a `open` (o `paying` si queda algún QR vivo).
+
+**Ticket.** Uno solo para toda la mesa, con las subcuentas dentro (cada una con sus platillos, propina, método y referencia CoDi). Se imprime una vez, cuando se paga la última subcuenta, si el ajuste general `printReceipt` está activo y la respuesta a "¿ticket impreso?" (`printTicket`) no fue "no".
+
+**numRef.** Cuenta de una sola subcuenta: `número de cuenta`. Cuenta separada: `número × 100 + índice` (1-based).
