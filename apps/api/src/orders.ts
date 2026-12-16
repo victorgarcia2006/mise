@@ -17,10 +17,14 @@ export class AddLineDto {
   @IsMongoId() menuItemId!: string;
   @IsInt() @Min(1) @Max(99) quantity!: number;
   @IsOptional() @IsString() @MaxLength(140) comment?: string;
+  /** Comensal 1..50; sin valor = compartido. */
+  @IsOptional() @IsInt() @Min(1) @Max(50) diner?: number;
 }
 export class PatchLineDto {
   @IsOptional() @IsInt() @Min(1) @Max(99) quantity?: number;
   @IsOptional() @IsString() @MaxLength(140) comment?: string;
+  /** null = compartido. */
+  @IsOptional() @IsInt() @Min(1) @Max(50) diner?: number | null;
 }
 
 @Injectable()
@@ -104,11 +108,11 @@ export class OrdersService {
     const item = await this.menu.findById(dto.menuItemId);
     if (!item || !item.available) throw new AppError('NOT_FOUND', 'Ese platillo no está disponible.');
     const comment = dto.comment?.trim() || undefined;
-    const same = o.lines.find((l) => l.state === 'draft' && String(l.menuItemId) === String(item._id) && (l.comment || undefined) === comment);
+    const same = o.lines.find((l) => l.state === 'draft' && String(l.menuItemId) === String(item._id) && (l.comment || undefined) === comment && (l.diner ?? null) === (dto.diner ?? null));
     if (same) {
       same.quantity = Math.min(99, same.quantity + dto.quantity);
     } else {
-      o.lines.push({ menuItemId: item._id, name: item.name, unitPriceCents: item.priceCents, quantity: dto.quantity, comment, state: 'draft' } as never);
+      o.lines.push({ menuItemId: item._id, name: item.name, unitPriceCents: item.priceCents, quantity: dto.quantity, comment, diner: dto.diner ?? null, state: 'draft' } as never);
     }
     await o.save();
     return this.publishOrder(o);
@@ -127,6 +131,7 @@ export class OrdersService {
     const line = this.draftLine(o, lineId);
     if (dto.quantity !== undefined) line.quantity = dto.quantity;
     if (dto.comment !== undefined) line.comment = dto.comment.trim() || undefined;
+    if (dto.diner !== undefined) line.diner = dto.diner ?? null;
     await o.save();
     return this.publishOrder(o);
   }
@@ -183,6 +188,7 @@ export class OrdersService {
       unitPriceCents: l.unitPriceCents,
       totalCents: l.unitPriceCents * l.quantity,
       comment: l.comment,
+      diner: l.diner ?? null,
     }));
     const bill = await this.bills.create({
       number: await this.next('bill'),
@@ -208,14 +214,18 @@ export class OrdersService {
     if (!b) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
     // Resumen del cobro vigente (o el último), para que la tablet retome un QR pendiente tras reconectar.
     const p = b.currentPaymentId ? await this.payments.findById(b.currentPaymentId) : await this.payments.findOne({ billId: b._id }).sort({ createdAt: -1 });
-    return { ...toBill(b), payment: p ? { ...toPayment(p), qr: p.status === 'pending' ? toQr(p) : undefined } : undefined };
+    const all = await this.payments.find({ billId: b._id }).sort({ createdAt: 1 });
+    const latest = new Map<string, (typeof all)[number]>();
+    for (const x of all) latest.set(String(x.partId ?? ''), x);
+    const payments = [...latest.values()].map((x) => ({ ...toPayment(x), qr: x.status === 'pending' ? toQr(x) : undefined }));
+    return { ...toBill(b), payment: p ? { ...toPayment(p), qr: p.status === 'pending' ? toQr(p) : undefined } : undefined, payments };
   }
 
   /** Anula una cuenta abierta para poder cambiar el pedido (contrato §3). */
   async voidBill(id: string) {
     const b: BillDoc | null = await this.bills.findById(oid(id, 'Cuenta'));
     if (!b) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
-    if (b.status !== 'open') throw new AppError('BILL_NOT_VOIDABLE', 'Solo se puede anular una cuenta que aún no inicia cobro.');
+    if (b.status !== 'open' || b.parts.some((p) => p.status !== 'open')) throw new AppError('BILL_NOT_VOIDABLE', 'Solo se puede anular una cuenta que aún no inicia cobro.');
     b.status = 'void';
     await b.save();
     const o = await this.orders.findById(b.orderId);

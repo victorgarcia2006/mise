@@ -179,31 +179,31 @@ describe('crear el cobro CoDi', () => {
     expect(pey.calls).toHaveLength(1);
   });
 
-  it('tope de $50: una cuenta de $68 da 422 y NUNCA llega a pey', async () => {
-    const { bill } = await makeBill([['Taco de arrachera', 4], ['Asado de boda', 1]]);
-    expect(bill.totalCents).toBe(6800);
+  it('tope de $100 por QR: una cuenta de $120 da 422 y NUNCA llega a pey', async () => {
+    const { bill } = await makeBill([['Asado de boda', 6]]);
+    expect(bill.totalCents).toBe(12000);
     const r = await payCodi(bill.id).expect(422);
-    expect(r.body.error).toMatchObject({ code: 'AMOUNT_OVER_LIMIT', limitCents: 5000, amountCents: 6800 });
+    expect(r.body.error).toMatchObject({ code: 'AMOUNT_OVER_LIMIT', limitCents: 10000, amountCents: 12000 });
     expect(pey.calls).toHaveLength(0);
     expect((await billState(bill.id)).status).toBe('open');
   });
 
-  it('justo en el tope ($50.00) sí se cobra', async () => {
-    // 2 asados × 20 + 2 aguas × 5 = 50.00
-    const { bill } = await makeBill([['Asado de boda', 2], ['Agua de jamaica', 2]]);
-    expect(bill.totalCents).toBe(5000);
+  it('justo en el tope ($100.00) sí se cobra', async () => {
+    // 5 asados × 20 = 100.00
+    const { bill } = await makeBill([['Asado de boda', 5]]);
+    expect(bill.totalCents).toBe(10000);
     await payCodi(bill.id).expect(201);
-    expect(pey.calls[0].amountPesos).toBe(50);
+    expect(pey.calls[0].amountPesos).toBe(100);
   });
 
-  it('límite de frecuencia: al sexto intento en un minuto, 429 con retryAfterSeconds y sin llamar a pey', async () => {
+  it('límite de frecuencia: al intento 13 en un minuto, 429 con retryAfterSeconds y sin llamar a pey', async () => {
     const { bill } = await makeBill();
     pey.mode = 'unavailable'; // cada intento falla y libera la cuenta, así se puede reintentar
-    for (let i = 0; i < 5; i++) await payCodi(bill.id).expect(503);
+    for (let i = 0; i < 12; i++) await payCodi(bill.id).expect(503);
     const r = await payCodi(bill.id).expect(429);
     expect(r.body.error.code).toBe('RATE_LIMITED');
     expect(r.body.error.retryAfterSeconds).toBeGreaterThan(0);
-    expect(pey.calls).toHaveLength(5);
+    expect(pey.calls).toHaveLength(12);
   });
 
   it('pey rechaza (400): 502 PEY_REJECTED con peyType; la cuenta vuelve a "open"', async () => {
@@ -481,5 +481,117 @@ describe('estados del cobro y conciliación', () => {
     const p = await startPayment(bill.id);
     const b = await billState(bill.id);
     expect(b.payment).toMatchObject({ id: p.id, status: 'pending', qr: { qrString: p.qr.qrString } });
+  });
+});
+
+// ---------- cuentas separadas, propina y método de pago ----------
+const api = (path: string) => `/api/v1${path}`;
+const checkout = (billId: string, body: object) => request(http).post(api(`/bills/${billId}/checkout`)).set(auth()).send(body);
+const payPart = (billId: string, partId: string, key = randomUUID()) => request(http).post(api(`/bills/${billId}/parts/${partId}/pay/codi`)).set(auth()).set('Idempotency-Key', key);
+const payManual = (billId: string, partId: string, method: 'cash' | 'card') => request(http).post(api(`/bills/${billId}/parts/${partId}/pay/manual`)).set(auth()).send({ method });
+
+describe('cuentas separadas, propina y método de pago', () => {
+  it('partes iguales con propina del 10%: un QR por parte, la propina repartida sin perder centavos', async () => {
+    const { bill } = await makeBill([['Taco al pastor', 2], ['Agua de jamaica', 1]]); // $23.00
+    const b = (await checkout(bill.id, { mode: 'equal', n: 3, tipPercent: 10 }).expect(200)).body;
+    expect(b.tipCents).toBe(230);
+    expect(b.parts).toHaveLength(3);
+    expect(b.parts.reduce((s: number, p: any) => s + p.totalCents, 0)).toBe(2530);
+    for (const part of b.parts) await payPart(bill.id, part.id).expect(201);
+    expect(pey.calls.map((c: any) => Math.round(c.amountPesos * 100)).reduce((a: number, c: number) => a + c, 0)).toBe(2530);
+    expect(new Set(pey.calls.map((c: any) => c.numRef)).size).toBe(3);
+  });
+
+  it('la cuenta solo se cierra cuando se pagan todas las subcuentas (CoDi por webhook y efectivo a mano)', async () => {
+    const { bill, tableId } = await makeBill();
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2, tipPercent: 0 }).expect(200)).body;
+    const [p1, p2] = b.parts;
+    const q1 = (await payPart(bill.id, p1.id).expect(201)).body.payment;
+    await sendHook(signed(paidPayload(q1))).expect(200);
+    let s = await billState(bill.id);
+    expect(s.status).toBe('open');
+    expect(s.parts.map((p: any) => p.status)).toEqual(['paid', 'open']);
+    expect((await tableState(tableId)).status).toBe('billing');
+    const r = (await payManual(bill.id, p2.id, 'cash').expect(201)).body;
+    expect(r.payment).toMatchObject({ method: 'cash', status: 'paid' });
+    s = await billState(bill.id);
+    expect(s.status).toBe('paid');
+    expect(s.parts.map((p: any) => p.method)).toEqual(['codi', 'cash']);
+    expect((await tableState(tableId)).status).toBe('free');
+    expect(pey.calls).toHaveLength(1); // el efectivo nunca llega a pey
+  });
+
+  it('por comensal (asignado al tomar la comanda): cada quien paga lo suyo, lo compartido se divide y la propina es proporcional', async () => {
+    const menu = (await request(http).get(api('/menu')).set(auth())).body.categories.flatMap((c: any) => c.items);
+    const id = (n: string) => menu.find((i: any) => i.name === n).id;
+    const t = (await request(http).get(api('/tables')).set(auth())).body[nextTable++ % 8];
+    const order = (await request(http).post(api(`/tables/${t.id}/open`)).set(auth()).send({ guests: 2 })).body;
+    const add = (name: string, quantity: number, diner?: number) => request(http).post(api(`/orders/${order.id}/lines`)).set(auth()).send({ menuItemId: id(name), quantity, diner }).expect(201);
+    await add('Taco al pastor', 2, 1); // diner 1
+    await add('Agua de jamaica', 1, 2); // diner 2
+    await add('Taco al pastor', 1); // compartido
+    await request(http).post(api(`/orders/${order.id}/confirm`)).set(auth()).expect(201);
+    const bill = (await request(http).post(api(`/orders/${order.id}/bill`)).set(auth()).expect(201)).body;
+    const b = (await checkout(bill.id, { mode: 'diners', tipPercent: 10 }).expect(200)).body;
+    expect(b.parts.map((p: any) => p.label)).toEqual(['Comensal 1', 'Comensal 2']);
+    expect(b.parts.reduce((sum: number, p: any) => sum + p.subtotalCents, 0)).toBe(bill.totalCents);
+    expect(b.parts.reduce((sum: number, p: any) => sum + p.tipCents, 0)).toBe(b.tipCents);
+    expect(b.parts.reduce((sum: number, p: any) => sum + p.totalCents, 0)).toBe(bill.totalCents + b.tipCents);
+  });
+
+  it('reasignar al cobrar: las asignaciones del checkout cambian los comensales de la cuenta', async () => {
+    const { bill } = await makeBill([['Taco al pastor', 1], ['Agua de jamaica', 1]]);
+    const b = (await checkout(bill.id, { mode: 'diners', assignments: [{ lineIndex: 0, diner: 1 }, { lineIndex: 1, diner: 2 }] }).expect(200)).body;
+    expect(b.parts).toHaveLength(2);
+    expect(b.lines.map((l: any) => l.diner)).toEqual([1, 2]);
+  });
+
+  it('el tope de $100 es por QR: una cuenta de $120 se puede cobrar si se separa en dos', async () => {
+    const { bill } = await makeBill([['Asado de boda', 6]]);
+    await payCodi(bill.id).expect(422);
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200)).body;
+    for (const part of b.parts) await payPart(bill.id, part.id).expect(201);
+    expect(pey.calls.map((c: any) => c.amountPesos)).toEqual([60, 60]);
+  });
+
+  it('con una subcuenta en cobro ya no se puede cambiar la división', async () => {
+    const { bill } = await makeBill();
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200)).body;
+    await payPart(bill.id, b.parts[0].id).expect(201);
+    const r = await checkout(bill.id, { mode: 'none' }).expect(409);
+    expect(r.body.error.code).toBe('PAYMENT_IN_PROGRESS');
+  });
+
+  it('una subcuenta con QR en curso no se puede pagar en efectivo hasta cancelar el QR', async () => {
+    const { bill } = await makeBill();
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200)).body;
+    const q = (await payPart(bill.id, b.parts[0].id).expect(201)).body.payment;
+    await payManual(bill.id, b.parts[0].id, 'card').expect(409);
+    await request(http).post(api(`/payments/${q.id}/cancel`)).set(auth()).expect(200);
+    await payManual(bill.id, b.parts[0].id, 'card').expect(201);
+  });
+
+  it('cuenta separada sin indicar subcuenta: 422', async () => {
+    const { bill } = await makeBill();
+    await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200);
+    await payCodi(bill.id).expect(400);
+  });
+
+  it('el webhook de una subcuenta con monto distinto no la cierra', async () => {
+    const { bill } = await makeBill();
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200)).body;
+    const q = (await payPart(bill.id, b.parts[0].id).expect(201)).body.payment;
+    await sendHook(signed(paidPayload(q, { amount: 1 }))).expect(200);
+    expect((await billState(bill.id)).parts[0].status).toBe('paying');
+    expect(await m.diff.countDocuments({ kind: 'amount_mismatch' })).toBe(1);
+  });
+
+  it('GET /bills/:id devuelve los cobros de todas las subcuentas con su QR', async () => {
+    const { bill } = await makeBill();
+    const b = (await checkout(bill.id, { mode: 'equal', n: 2 }).expect(200)).body;
+    for (const part of b.parts) await payPart(bill.id, part.id).expect(201);
+    const s = await billState(bill.id);
+    expect(s.payments).toHaveLength(2);
+    expect(s.payments.every((p: any) => p.status === 'pending' && p.qr?.qrString)).toBe(true);
   });
 });

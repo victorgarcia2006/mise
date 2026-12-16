@@ -26,6 +26,7 @@ export function toOrder(o: any) {
     unitPriceCents: l.unitPriceCents,
     quantity: l.quantity,
     comment: l.comment || undefined,
+    diner: typeof l.diner === 'number' ? l.diner : undefined,
     state: l.state,
     ticketId: l.ticketId ? id(l.ticketId) : undefined,
   }));
@@ -68,11 +69,34 @@ export function toBill(b: any) {
       unitPriceCents: l.unitPriceCents,
       totalCents: l.totalCents,
       comment: l.comment || undefined,
+      diner: typeof l.diner === 'number' ? l.diner : undefined,
     })),
+    /** Consumo (sin propina). Lo que se cobra es `grandTotalCents`, repartido en `parts`. */
     totalCents: b.totalCents,
+    tipCents: b.tipCents ?? 0,
+    tipPercent: typeof b.tipPercent === 'number' ? b.tipPercent : undefined,
+    grandTotalCents: b.totalCents + (b.tipCents ?? 0),
+    printTicket: typeof b.printTicket === 'boolean' ? b.printTicket : undefined,
+    parts: (b.parts ?? []).map(toPart),
     status: b.status,
     currentPaymentId: b.currentPaymentId ? id(b.currentPaymentId) : undefined,
     paidAt: iso(b.paidAt),
+  };
+}
+
+export function toPart(p: any) {
+  return {
+    id: id(p._id),
+    label: p.label,
+    diner: typeof p.diner === 'number' ? p.diner : undefined,
+    items: (p.items ?? []).map((i: any) => ({ name: i.name, quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, comment: i.comment || undefined })),
+    subtotalCents: p.subtotalCents,
+    tipCents: p.tipCents ?? 0,
+    totalCents: p.totalCents,
+    status: p.status,
+    method: p.method ?? undefined,
+    paymentId: p.paymentId ? id(p.paymentId) : undefined,
+    paidAt: iso(p.paidAt),
   };
 }
 
@@ -89,6 +113,7 @@ export function toPayment(p: any) {
   return {
     id: id(p._id),
     billId: id(p.billId),
+    partId: p.partId ? id(p.partId) : undefined,
     method: p.method,
     amountCents: p.amountCents,
     status: p.status,

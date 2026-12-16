@@ -36,12 +36,20 @@ class AppState extends ChangeNotifier {
   Bill? bill;
 
   // Cobro CoDi en curso
-  ServerInfo serverInfo = const ServerInfo(payLimitCents: 5000, simulated: false);
+  ServerInfo serverInfo = const ServerInfo(payLimitCents: 10000, simulated: false);
   PaymentInfo? payment;
   /// ¿La pantalla de cobro se abrió con el pago ya confirmado? Entonces no hay animación ni retraso.
   bool paidAtOpen = false;
   String? _payKey; // Idempotency-Key del intento actual; se conserva para reintentar sin crear otro QR
   Timer? _payPoll;
+
+  /// Comensal al que se asignan los platillos que se agregan (null = compartido).
+  int? currentDiner;
+
+  /// Cobro (QR o manual) de cada subcuenta de la cuenta actual, por id de subcuenta.
+  Map<String, PaymentInfo> partPayments = {};
+  final Map<String, String> _partKeys = {}; // Idempotency-Key por subcuenta (se conserva para reintentar sin duplicar)
+  Timer? _partPoll;
 
   bool get loggedIn => userName != null;
 
@@ -128,12 +136,18 @@ class AppState extends ChangeNotifier {
       case 'order.updated':
         if (order?.id == data['id']) order = Order(data);
       case 'bill.updated':
-        if (bill?.id == data['id']) bill = Bill({...data, 'payment': bill?.payment == null ? null : _paymentJson(bill!.payment!)});
+        if (bill?.id == data['id']) bill = Bill({...data, 'payment': bill?.raw['payment']});
       case 'payment.updated':
         if (payment?.id == data['id']) _setPayment(PaymentInfo(data));
+        if (bill != null && data['billId'] == bill!.id && data['partId'] != null) _setPartPayment(PaymentInfo(data));
       case 'payment.paid':
         final p = data['payment'];
         if (p is Map && payment?.id == p['id']) _setPayment(PaymentInfo(Map<String, dynamic>.from(p)));
+        if (p is Map && bill != null && p['billId'] == bill!.id && p['partId'] != null) {
+          _setPartPayment(PaymentInfo(Map<String, dynamic>.from(p)));
+          final b = data['bill'];
+          if (b is Map && b['id'] == bill!.id) bill = Bill({...Map<String, dynamic>.from(b), 'payment': bill?.raw['payment']});
+        }
     }
     notifyListeners();
   }
@@ -150,12 +164,19 @@ class AppState extends ChangeNotifier {
     currentTable = tables.firstWhere((x) => x.id == t.id, orElse: () => t);
     order = o;
     bill = null;
-    if (o.billId != null) bill = await _run(() => api.bill(o.billId!));
+    if (o.billId != null) {
+      bill = await _run(() => api.bill(o.billId!));
+      _loadPartPayments();
+    }
     return true;
   }
 
   void leaveTable() {
     _stopPayPoll();
+    _stopPartPoll();
+    partPayments = {};
+    _partKeys.clear();
+    currentDiner = null;
     payment = null;
     _payKey = null;
     currentTable = null;
@@ -167,7 +188,7 @@ class AppState extends ChangeNotifier {
   Future<void> addItem(MenuItem item, {String? comment}) async {
     final o = order;
     if (o == null) return;
-    final r = await _run(() => api.addLine(o.id, item.id, comment: comment));
+    final r = await _run(() => api.addLine(o.id, item.id, comment: comment, diner: currentDiner));
     if (r != null) order = r;
   }
 
@@ -178,6 +199,19 @@ class AppState extends ChangeNotifier {
         ? await _run(() => api.removeLine(o.id, line.id))
         : await _run(() => api.patchLine(o.id, line.id, quantity: quantity));
     if (r != null) order = r;
+  }
+
+  /// Cambia el comensal de un platillo que aún no se envía a cocina (null = compartido).
+  Future<void> setLineDiner(OrderLine line, int? diner) async {
+    final o = order;
+    if (o == null) return;
+    final r = await _run(() => api.patchLine(o.id, line.id, diner: diner, clearDiner: diner == null));
+    if (r != null) order = r;
+  }
+
+  void selectDiner(int? diner) {
+    currentDiner = diner;
+    notifyListeners();
   }
 
   Future<void> setComment(OrderLine line, String comment) async {
@@ -223,11 +257,6 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- cobro CoDi ----
-  static Json _paymentJson(PaymentInfo p) => {
-        'id': p.id, 'billId': p.billId, 'status': p.status, 'amountCents': p.amountCents, 'paidLate': p.paidLate,
-        'qr': p.qrString == null ? null : {'qrString': p.qrString, 'concept': p.concept, 'expiresAt': p.expiresAt?.toIso8601String()},
-      };
-
   /// ¿Se puede cobrar esta cuenta con CoDi? Devuelve el motivo si no.
   String? payBlockedReason(Bill b) {
     if (b.totalCents > serverInfo.payLimitCents) {
@@ -262,10 +291,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  static Json _billJson(Bill b) => {
-        'id': b.id, 'number': b.number, 'tableNumber': b.tableNumber, 'totalCents': b.totalCents, 'status': b.status,
-        'lines': [for (final l in b.lines) {'name': l.name, 'quantity': l.quantity, 'unitPriceCents': l.unitPriceCents, 'totalCents': l.totalCents, 'comment': l.comment}],
-      };
+  static Json _billJson(Bill b) => b.raw;
 
   /// Crea el QR. `retry: true` reutiliza la misma Idempotency-Key (tras un error de red o de pey).
   Future<bool> startPayment({bool retry = false}) async {
@@ -322,6 +348,7 @@ class AppState extends ChangeNotifier {
     final fresh = await _run(() => api.bill(b.id));
     if (fresh == null) return false;
     bill = fresh;
+    _loadPartPayments();
     notifyListeners();
     return true;
   }
@@ -335,6 +362,146 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- cuentas separadas, propina y método de pago ----
+
+  /// Configura la cuenta antes de cobrar. `mode`: none | equal | diners.
+  Future<bool> checkout({required String mode, int? n, int? tipPercent, int? tipCents, bool? printTicket, List<Map<String, dynamic>>? assignments}) async {
+    final b = bill;
+    if (b == null) return false;
+    final r = await _run(() => api.checkout(b.id, {
+          'mode': mode,
+          'n': ?n,
+          'tipPercent': ?tipPercent,
+          'tipCents': ?tipCents,
+          'printTicket': ?printTicket,
+          if (assignments != null && assignments.isNotEmpty) 'assignments': assignments,
+        }));
+    if (r == null) return false;
+    bill = r;
+    notifyListeners();
+    return true;
+  }
+
+  /// Límite por QR: devuelve el motivo si esta subcuenta no se puede cobrar con CoDi.
+  String? partBlockedReason(BillPart p) {
+    if (p.totalCents > serverInfo.payLimitCents) {
+      return 'Pasa del límite por código (${money(serverInfo.payLimitCents)}). Sepárala en más cuentas o cóbrala en efectivo o tarjeta.';
+    }
+    if (p.totalCents <= 0) return 'No hay importe por cobrar.';
+    return null;
+  }
+
+  void _loadPartPayments() {
+    final old = partPayments;
+    final next = <String, PaymentInfo>{};
+    final b = bill;
+    if (b != null) {
+      for (final p in b.payments) {
+        final id = p.partId;
+        if (id == null) continue;
+        final o = old[id];
+        // El servidor solo manda el QR mientras está pendiente: se conserva el que ya teníamos para la animación.
+        next[id] = (p.qrString == null && o != null && o.id == p.id && o.qrString != null) ? PaymentInfo({...p.raw, 'qr': o.raw['qr']}) : p;
+      }
+    }
+    partPayments = next;
+    if (next.values.any((p) => p.pending)) _startPartPoll();
+  }
+
+  void _setPartPayment(PaymentInfo p) {
+    final id = p.partId;
+    if (id == null) return;
+    final old = partPayments[id];
+    var next = p;
+    // Una actualización sin QR (p. ej. "pagado") no debe borrar el QR que ya teníamos.
+    if (p.qrString == null && old != null && old.id == p.id && old.qrString != null) {
+      next = PaymentInfo({...p.raw, 'qr': old.raw['qr']});
+    }
+    partPayments = {...partPayments, id: next};
+    if (partPayments.values.any((x) => x.pending)) {
+      _startPartPoll();
+    } else {
+      _stopPartPoll();
+    }
+    notifyListeners();
+  }
+
+  /// Genera el QR de CoDi de una subcuenta. `retry: true` reutiliza la Idempotency-Key.
+  Future<bool> payPartCodi(BillPart part, {bool retry = false}) async {
+    final b = bill;
+    if (b == null) return false;
+    if (!retry || !_partKeys.containsKey(part.id)) _partKeys[part.id] = _newKey();
+    final p = await _run(() => api.payPartCodi(b.id, part.id, _partKeys[part.id]!));
+    if (p == null) {
+      await refreshBill();
+      return false;
+    }
+    _setPartPayment(p);
+    await refreshBill();
+    return true;
+  }
+
+  /// Un QR por cada subcuenta que aún no tiene cobro vigente. Devuelve cuántos se generaron.
+  Future<int> payAllCodi() async {
+    final b = bill;
+    if (b == null) return 0;
+    var done = 0;
+    for (final part in b.parts) {
+      if (!part.open || partBlockedReason(part) != null) continue;
+      final cur = partPayments[part.id];
+      if (cur != null && cur.pending) continue;
+      if (!await payPartCodi(part)) break;
+      done++;
+    }
+    return done;
+  }
+
+  Future<bool> payPartManual(BillPart part, String method) async {
+    final b = bill;
+    if (b == null) return false;
+    final ok = await _run(() async {
+      await api.payPartManual(b.id, part.id, method);
+      return true;
+    });
+    await refreshBill();
+    return ok == true;
+  }
+
+  Future<bool> cancelPartPayment(BillPart part) async {
+    final p = partPayments[part.id];
+    if (p == null) return false;
+    final r = await _run(() => api.cancelPayment(p.id));
+    if (r != null) _setPartPayment(PaymentInfo({...r.raw, 'partId': part.id}));
+    await refreshBill();
+    return r != null;
+  }
+
+  /// Respaldo si se pierde el WebSocket: consulta cada cobro pendiente cada 3 s.
+  void _startPartPoll() {
+    _partPoll ??= Timer.periodic(const Duration(seconds: 3), (_) async {
+      final pending = partPayments.values.where((p) => p.pending).toList();
+      if (pending.isEmpty) return _stopPartPoll();
+      var changed = false;
+      for (final p in pending) {
+        try {
+          final fresh = await api.payment(p.id);
+          if (fresh.status != p.status) {
+            _setPartPayment(PaymentInfo({...fresh.raw, 'partId': p.partId}));
+            changed = true;
+          }
+        } on ApiException {
+          // se reintenta en el siguiente ciclo
+        }
+      }
+      if (changed) await refreshBill();
+    });
+  }
+
+  void _stopPartPoll() {
+    _partPoll?.cancel();
+    _partPoll = null;
+  }
+
   /// Solo desarrollo: el servidor simulado marca el cobro como pagado.
   Future<void> simulatePay() async {
     final p = payment;
@@ -346,6 +513,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     printer.dispose();
     _stopPayPoll();
+    _stopPartPoll();
     _socket?.dispose();
     super.dispose();
   }

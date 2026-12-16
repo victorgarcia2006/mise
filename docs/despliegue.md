@@ -28,7 +28,7 @@ La APK de la tableta no se despliega: se instala en el dispositivo apuntando a l
 | `PEY_API_KEY` | **lo pones tú** en Railway (nunca en el repo ni en el chat) |
 | `PEY_WEBHOOK_SECRET` | **lo pones tú**: el `whsec_…` que entrega pey |
 | `PEY_BANK_ACCOUNT_ID` | si pey lo pide para la CLABE de Esteban |
-| `PEY_MAX_AMOUNT_CENTS` | `5000` (el código nunca permite más) |
+| `PEY_MAX_AMOUNT_CENTS` | `10000` ($100 por QR; el código nunca permite más). **Si ya estaba en 5000 en Railway, cámbiala.** |
 
 **`admin`**: `PORT=3001` (el script `start` de Next usa 3001 y Railway debe enviarle el tráfico ahí; sin esto el dominio da 502), `NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}` y `NEXT_PUBLIC_TABLET_URL=https://${{tablet-web.RAILWAY_PUBLIC_DOMAIN}}`. Son variables de *compilación*: si cambian, hay que volver a desplegar.
 

@@ -49,9 +49,9 @@ describe('acceso y catálogo', () => {
     await request(http).post('/api/v1/auth/login').send({ username: 'admin', password: 'clave-de-pruebas-1' }).expect(200);
   });
 
-  it('el menú trae 15 platillos y todos caben bajo el tope de $50', async () => {
+  it('el menú trae 15 platillos y todos caben bajo el tope de $100', async () => {
     expect(menuItems).toHaveLength(15);
-    for (const i of menuItems) expect(i.priceCents).toBeLessThanOrEqual(5000);
+    for (const i of menuItems) expect(i.priceCents).toBeLessThanOrEqual(10000);
   });
 
   it('hay 8 mesas libres y los ajustes exponen el tope de cobro', async () => {
@@ -59,7 +59,7 @@ describe('acceso y catálogo', () => {
     expect(tables).toHaveLength(8);
     expect(tables.every((t: { status: string }) => t.status === 'free')).toBe(true);
     const s = (await request(http).get('/api/v1/settings').set(auth()).expect(200)).body;
-    expect(s.payLimitCents).toBe(5000);
+    expect(s.payLimitCents).toBe(10000);
   });
 
   it('el seed es idempotente: no duplica nada', async () => {

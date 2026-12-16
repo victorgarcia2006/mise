@@ -2,6 +2,19 @@
 
 Una línea de contexto, la decisión y por qué. Lo más nuevo arriba.
 
+## 2026-12-15 · Bloque 5: cuentas separadas, propina, efectivo/tarjeta y ticket único
+
+Para que el producto coincida con lo que se describe en la postulación (v0.3 del contrato, apéndice en `docs/api-contract.md`).
+
+- **Tope por QR: $50 → $100.** El tope nunca fue de pey: es un seguro nuestro (D5) porque solo existe producción y cada cobro es dinero real a la cuenta de Esteban, en una demo pública. Ahora es **por QR** y no por cuenta, así una mesa separada puede pasar de $100 si cada subcuenta cabe. En Railway hay que cambiar `PEY_MAX_AMOUNT_CENTS` a `10000` (el código ya no deja pasar de ahí).
+- **Frecuencia de QR:** 12/min por usuario y 80/h global (antes 5 y 30), porque separar una cuenta genera varios QR seguidos.
+- **Separar al tomar la comanda o al cobrar.** En la comanda, un selector "Comensal N / Compartido" asigna cada platillo (se puede cambiar antes de enviarlo a cocina). Al cobrar, el mesero puede dividir en partes iguales, por comensal o reasignar platillos. Todo termina en las mismas subcuentas.
+- **Un QR por subcuenta con su propina.** La propina (0/10/15/20 % u otro monto) se reparte en proporción al consumo de cada subcuenta con el método del mayor residuo: la suma es exacta, sin centavos perdidos.
+- **Efectivo y tarjeta** los confirma el mesero a mano (no hay terminal integrada); quedan registrados como pagos con su método. CoDi es el botón principal.
+- **Un solo ticket** para toda la mesa, con las separaciones dentro. Se pregunta "¿imprimir ticket?" antes de cobrar y se imprime una vez, al pagarse la última subcuenta.
+- **Admin:** el cierre separa CoDi, efectivo y tarjeta y suma propinas; el total "Cerrado" incluye propina.
+- **Sin verificar aún en este equipo:** las pruebas de Jest que necesitan MongoDB (las nuevas y las ajustadas) y todo lo de Flutter no se pudieron correr donde se escribió el cambio. Sí pasaron la compilación de TypeScript y las pruebas unitarias de `split.spec.ts` y `escpos.spec.ts`. Hay que correr `npm test` en `apps/api` y `flutter analyze` + `flutter test` en `apps/tablet` antes de grabar.
+
 ## 2026-12-13 · Contrato aprobado (v0.2)
 Víctor aprobó con 4 cambios, ya aplicados en `docs/api-contract.md`: (1) pago tardío con cuenta aún abierta y monto igual se acepta como pagado, solo es duplicado si la cuenta ya estaba pagada; (2) `/demo/reset` solo con admin o token; (3) límite de creación de QR (5/min por usuario, 30/h en total); (4) CORS con orígenes fijos, sin comodín. D1 = (c) (Esteban registra su CLABE hoy, se entrega con la cuenta de pruebas de pey; **esperando respuesta de Esteban**), D2 sí, D3 Railway primero con una sola key, D4 Socket.IO, D5 tope 5000 centavos siempre, D6 sí. También aprobó descargar el engine de Impeccable, dentro del proyecto y sin administrador.
 

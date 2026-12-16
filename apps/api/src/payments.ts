@@ -3,7 +3,8 @@ import {
   Param, Post, Req, type RawBodyRequest,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { IsInt, IsOptional, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
 import type { Request } from 'express';
 import { Model, Types } from 'mongoose';
 import { Webhook } from 'standardwebhooks';
@@ -17,6 +18,7 @@ import { config } from './config';
 import { toBill, toDifference, toPayment, toQr, toTable } from './mappers';
 import { PEY_CLIENT, PeyClient, toAppError } from './pey';
 import { PrintService } from './print';
+import { buildParts, tipFor, type SplitMode } from './split';
 import { RealtimeGateway } from './realtime';
 import {
   Bill, BillDoc, Difference, Order, Payment, PaymentDoc, RestaurantTable, WebhookEvent, WebhookEventDoc,
@@ -76,11 +78,11 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ------------------------------------------------------------------ crear cobro
 
-  async createCodi(billId: string, idempotencyKey: string | undefined, user: AuthUser) {
+  async createCodi(billId: string, idempotencyKey: string | undefined, user: AuthUser, partId?: string) {
     if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 100) {
       throw new AppError('VALIDATION_ERROR', 'Falta la cabecera Idempotency-Key (un UUID por intento de cobro).');
     }
-    const bill = await this.bills.findById(oid(billId, 'Cuenta'));
+    let bill = await this.bills.findById(oid(billId, 'Cuenta'));
     if (!bill) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
 
     // 1) Repetición con la misma clave: devuelve lo mismo, sin tocar límites ni a pey.
@@ -93,49 +95,159 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
       return this.response(existing);
     }
 
-    // 2) Topes: monto y frecuencia. Nada de esto llega a pey si falla.
-    this.assertPayable(bill);
+    // 2) Subcuenta a cobrar y topes: monto y frecuencia. Nada de esto llega a pey si falla.
+    bill = await this.ensureParts(bill);
+    const part = this.pickPart(bill, partId);
+    this.assertPayable(bill, part);
     this.limiter.consume(user.sub);
 
-    // 3) Reclamar la cuenta de forma atómica: solo una petición gana.
-    const payment = await this.claimAndCreate(bill, idempotencyKey, user);
+    // 3) Reclamar la subcuenta de forma atómica: solo una petición gana.
+    const payment = await this.claimAndCreate(bill, part, idempotencyKey, user);
     return this.callPey(payment, bill);
   }
 
-  private assertPayable(bill: BillDoc) {
+  // ------------------------------------------------------------------ subcuentas, propina y método
+
+  /** Toda cuenta tiene al menos una subcuenta ("Cuenta completa", sin propina) para poder cobrarse. */
+  private async ensureParts(bill: BillDoc): Promise<BillDoc> {
+    if (bill.parts.length > 0) return bill;
+    const [draft] = buildParts(bill.lines, 'none', 0);
+    const upd = await this.bills.findOneAndUpdate({ _id: bill._id, 'parts.0': { $exists: false } }, { $set: { parts: [draft] } }, { returnDocument: 'after' });
+    return upd ?? (await this.bills.findById(bill._id)) ?? bill;
+  }
+
+  private pickPart(bill: BillDoc, partId?: string) {
+    if (!partId) {
+      if (bill.parts.length === 1) return bill.parts[0];
+      throw new AppError('VALIDATION_ERROR', 'Esta cuenta está separada: indica la subcuenta a cobrar.');
+    }
+    const part = Types.ObjectId.isValid(partId) ? bill.parts.id(partId) : null;
+    if (!part) throw new AppError('NOT_FOUND', 'Subcuenta no encontrada.');
+    return part;
+  }
+
+  private numRefFor(bill: BillDoc, partId: Types.ObjectId) {
+    const idx = bill.parts.findIndex((p) => String(p._id) === String(partId));
+    return bill.parts.length <= 1 ? String(bill.number) : String(bill.number * 100 + idx + 1);
+  }
+
+  private conceptFor(bill: BillDoc, partId: Types.ObjectId) {
+    const idx = bill.parts.findIndex((p) => String(p._id) === String(partId));
+    const suffix = bill.parts.length > 1 ? ` P${idx + 1}` : '';
+    return `Mise Mesa ${bill.tableNumber} Cuenta ${bill.number}${suffix}`.slice(0, 40);
+  }
+
+  /**
+   * Configura la cuenta antes de cobrar: cómo se divide, la propina y si se imprime el ticket.
+   * Se puede repetir hasta que alguna subcuenta tenga un cobro en curso o pagado.
+   */
+  async checkout(billId: string, dto: CheckoutDto) {
+    const bill = await this.bills.findById(oid(billId, 'Cuenta'));
+    if (!bill) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
     if (bill.status === 'paid') throw new AppError('BILL_NOT_PAYABLE', 'La cuenta ya está pagada.');
     if (bill.status === 'void') throw new AppError('BILL_NOT_PAYABLE', 'La cuenta está anulada.');
-    if (bill.totalCents <= 0) throw new AppError('BILL_NOT_PAYABLE', 'La cuenta no tiene importe por cobrar.');
-    if (bill.totalCents > config.payLimitCents) {
+    if (bill.parts.some((p) => p.status !== 'open')) {
+      throw new AppError('PAYMENT_IN_PROGRESS', 'Ya hay cobros en curso o pagados: la división ya no se puede cambiar.');
+    }
+    const lines = bill.lines.map((l) => ({
+      name: l.name, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.totalCents, comment: l.comment, diner: l.diner ?? null,
+    }));
+    for (const a of dto.assignments ?? []) {
+      if (!lines[a.lineIndex]) throw new AppError('VALIDATION_ERROR', `La línea ${a.lineIndex} no existe en la cuenta.`);
+      lines[a.lineIndex].diner = a.diner ?? null;
+    }
+    const tipTotal = tipFor(bill.totalCents, dto.tipPercent, dto.tipCents);
+    if (tipTotal > bill.totalCents) throw new AppError('VALIDATION_ERROR', 'La propina no puede ser mayor que el consumo.');
+    const parts = buildParts(lines, dto.mode, tipTotal, dto.n);
+    const set: Record<string, unknown> = {
+      lines, parts, tipCents: tipTotal, tipPercent: dto.tipCents === undefined && dto.tipPercent !== undefined ? dto.tipPercent : null,
+    };
+    if (dto.printTicket !== undefined) set.printTicket = dto.printTicket;
+    const upd = await this.bills.findOneAndUpdate(
+      { _id: bill._id, status: 'open', parts: { $not: { $elemMatch: { status: { $ne: 'open' } } } } },
+      { $set: set },
+      { returnDocument: 'after' },
+    );
+    if (!upd) throw new AppError('PAYMENT_IN_PROGRESS', 'La cuenta cambió: ya hay un cobro en curso.');
+    const dtoOut = toBill(upd);
+    this.rt.emit('bill.updated', dtoOut);
+    return dtoOut;
+  }
+
+  /** Efectivo o tarjeta: el mesero confirma a mano que ya cobró esa subcuenta. No se llama a pey. */
+  async payManual(billId: string, partId: string | undefined, method: 'cash' | 'card', user: AuthUser) {
+    let bill = await this.bills.findById(oid(billId, 'Cuenta'));
+    if (!bill) throw new AppError('NOT_FOUND', 'Cuenta no encontrada.');
+    bill = await this.ensureParts(bill);
+    const part = this.pickPart(bill, partId);
+    if (bill.status === 'paid' || bill.status === 'void' || part.status === 'paid') throw new AppError('BILL_NOT_PAYABLE', 'Esta cuenta o subcuenta ya no se puede cobrar.');
+    if (part.totalCents <= 0) throw new AppError('BILL_NOT_PAYABLE', 'La subcuenta no tiene importe por cobrar.');
+    const paymentId = new Types.ObjectId();
+    const now = new Date();
+    const claimed = await this.bills.findOneAndUpdate(
+      { _id: bill._id, status: { $in: ['open', 'paying'] }, parts: { $elemMatch: { _id: part._id, status: 'open' } } },
+      { $set: { 'parts.$.status': 'paid', 'parts.$.paidAt': now, 'parts.$.paymentId': paymentId, 'parts.$.method': method, currentPaymentId: paymentId } },
+      { returnDocument: 'after' },
+    );
+    if (!claimed) throw new AppError('PAYMENT_IN_PROGRESS', 'Esa subcuenta ya tiene un cobro en curso (cancela el QR primero) o ya se pagó.');
+    let payment: PaymentDoc;
+    try {
+      payment = await this.payments.create({
+        _id: paymentId, billId: bill._id, partId: part._id, method, amountCents: part.totalCents, status: 'paid',
+        numRef: this.numRefFor(claimed, part._id), concept: this.conceptFor(claimed, part._id), idempotencyKey: `manual-${paymentId}`, userId: user.sub, paidAt: now,
+      });
+    } catch (e) {
+      await this.bills.updateOne({ _id: bill._id, 'parts._id': part._id }, { $set: { 'parts.$.status': 'open', 'parts.$.paymentId': null }, $unset: { 'parts.$.method': '', 'parts.$.paidAt': '' } });
+      throw e;
+    }
+    this.rt.emit('payment.updated', toPayment(payment));
+    await this.afterPartPaid(claimed, payment, now, 'paid', 'manual');
+    const fresh = (await this.bills.findById(bill._id)) ?? claimed;
+    return { payment: toPayment(payment), bill: toBill(fresh) };
+  }
+
+  private assertPayable(bill: BillDoc, part: { status: string; totalCents: number }) {
+    if (bill.status === 'paid') throw new AppError('BILL_NOT_PAYABLE', 'La cuenta ya está pagada.');
+    if (bill.status === 'void') throw new AppError('BILL_NOT_PAYABLE', 'La cuenta está anulada.');
+    if (part.status === 'paid') throw new AppError('BILL_NOT_PAYABLE', 'Esta subcuenta ya está pagada.');
+    if (part.totalCents <= 0) throw new AppError('BILL_NOT_PAYABLE', 'La cuenta no tiene importe por cobrar.');
+    if (part.totalCents > config.payLimitCents) {
       throw new AppError(
         'AMOUNT_OVER_LIMIT',
-        `El cobro máximo en esta demostración es ${money(config.payLimitCents)}. Esta cuenta es de ${money(bill.totalCents)}.`,
-        { limitCents: config.payLimitCents, amountCents: bill.totalCents },
+        `El cobro máximo por código en esta demostración es ${money(config.payLimitCents)}. Este cobro es de ${money(part.totalCents)}: sepárala en más cuentas.`,
+        { limitCents: config.payLimitCents, amountCents: part.totalCents },
       );
     }
   }
 
-  private async claimAndCreate(bill: BillDoc, idempotencyKey: string, user: AuthUser): Promise<PaymentDoc> {
-    const paymentId = new Types.ObjectId();
-    const claimed = await this.bills.findOneAndUpdate(
-      { _id: bill._id, status: 'open' },
-      { $set: { status: 'paying', currentPaymentId: paymentId } },
+  private async claimPart(bill: BillDoc, part: { _id: Types.ObjectId }, paymentId: Types.ObjectId) {
+    return this.bills.findOneAndUpdate(
+      { _id: bill._id, status: { $in: ['open', 'paying'] }, parts: { $elemMatch: { _id: part._id, status: 'open' } } },
+      { $set: { status: 'paying', currentPaymentId: paymentId, 'parts.$.status': 'paying', 'parts.$.paymentId': paymentId, 'parts.$.method': 'codi' } },
       { returnDocument: 'after' },
     );
+  }
+
+  private async claimAndCreate(bill: BillDoc, part: { _id: Types.ObjectId }, idempotencyKey: string, user: AuthUser): Promise<PaymentDoc> {
+    const paymentId = new Types.ObjectId();
+    const claimed = await this.claimPart(bill, part, paymentId);
     if (!claimed) {
       const fresh = await this.bills.findById(bill._id);
-      if (fresh?.status === 'paying') throw new AppError('PAYMENT_IN_PROGRESS', 'Esta cuenta ya tiene un cobro en curso.');
-      throw new AppError('BILL_NOT_PAYABLE', fresh?.status === 'paid' ? 'La cuenta ya está pagada.' : 'La cuenta no se puede cobrar.');
+      const fp = fresh?.parts.id(part._id);
+      if (fp?.status === 'paying') throw new AppError('PAYMENT_IN_PROGRESS', 'Esta cuenta ya tiene un cobro en curso.');
+      throw new AppError('BILL_NOT_PAYABLE', fresh?.status === 'paid' || fp?.status === 'paid' ? 'La cuenta ya está pagada.' : 'La cuenta no se puede cobrar.');
     }
     try {
+      const cp = claimed.parts.id(part._id)!;
       const payment = await this.payments.create({
         _id: paymentId,
         billId: bill._id,
+        partId: cp._id,
         method: 'codi_qr',
-        amountCents: claimed.totalCents,
+        amountCents: cp.totalCents,
         status: 'creating',
-        numRef: String(claimed.number),
-        concept: `Mise Mesa ${claimed.tableNumber} Cuenta ${claimed.number}`.slice(0, 40),
+        numRef: this.numRefFor(claimed, cp._id),
+        concept: this.conceptFor(claimed, cp._id),
         idempotencyKey,
         userId: user.sub,
       });
@@ -153,17 +265,16 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   private async retryFailed(payment: PaymentDoc, bill: BillDoc, user: AuthUser) {
-    this.assertPayable(bill);
+    bill = await this.ensureParts(bill);
+    const part = (payment.partId && bill.parts.id(payment.partId)) || bill.parts[0];
+    this.assertPayable(bill, part);
     this.limiter.consume(user.sub);
-    const claimed = await this.bills.findOneAndUpdate(
-      { _id: bill._id, status: 'open' },
-      { $set: { status: 'paying', currentPaymentId: payment._id } },
-      { returnDocument: 'after' },
-    );
+    const claimed = await this.claimPart(bill, part, payment._id);
     if (!claimed) throw new AppError('PAYMENT_IN_PROGRESS', 'Esta cuenta ya tiene un cobro en curso.');
     payment.status = 'creating';
     payment.failureReason = undefined;
-    payment.amountCents = claimed.totalCents;
+    payment.partId = part._id;
+    payment.amountCents = claimed.parts.id(part._id)!.totalCents;
     await payment.save();
     await this.tables.updateOne({ _id: claimed.tableId }, { $set: { status: 'paying' } });
     await this.publishBillAndTable(claimed);
@@ -178,7 +289,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
         expiration: QR_EXPIRATION_SECONDS,
         numRef: payment.numRef,
         bankAccountId: config.pey.bankAccountId,
-        metadata: { billId: String(bill._id), paymentId: String(payment._id), tableNumber: bill.tableNumber },
+        metadata: { billId: String(bill._id), paymentId: String(payment._id), partId: payment.partId ? String(payment.partId) : '', tableNumber: bill.tableNumber },
       });
       payment.peyQrId = qr.id;
       payment.qrString = qr.qrString;
@@ -198,14 +309,19 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
     return this.response(payment);
   }
 
-  /** La cuenta vuelve a `open` y la mesa a `billing`, solo si ese cobro era el vigente. */
+  /** La subcuenta vuelve a `open` (y la cuenta/mesa a `open`/`billing` si ya no queda otro cobro en curso), solo si ese cobro era el vigente. */
   private async releaseBill(billId: Types.ObjectId, paymentId: Types.ObjectId) {
-    const bill = await this.bills.findOneAndUpdate(
-      { _id: billId, status: 'paying', currentPaymentId: paymentId },
-      { $set: { status: 'open', currentPaymentId: null } },
+    const upd = await this.bills.findOneAndUpdate(
+      { _id: billId, parts: { $elemMatch: { paymentId, status: 'paying' } } },
+      { $set: { 'parts.$.status': 'open', 'parts.$.paymentId': null }, $unset: { 'parts.$.method': '' } },
       { returnDocument: 'after' },
     );
-    if (!bill) return;
+    if (!upd) return;
+    if (upd.parts.some((p) => p.status === 'paying')) {
+      await this.publishBillAndTable(upd);
+      return;
+    }
+    const bill = (await this.bills.findOneAndUpdate({ _id: billId, status: 'paying' }, { $set: { status: 'open', currentPaymentId: null } }, { returnDocument: 'after' })) ?? upd;
     await this.tables.updateOne({ _id: bill.tableId }, { $set: { status: 'billing' } });
     await this.publishBillAndTable(bill);
   }
@@ -256,7 +372,7 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
       await this.flag({ kind: 'orphan_webhook', transactionId: ev.transactionId, amountCents: ev.amountCents, note: `Pago sin cobro conocido (QR ${ev.peyQrId ?? 's/d'}, numRef ${ev.numRef ?? 's/d'}).` });
       return 'orphan';
     }
-    const bill = await this.bills.findById(payment.billId);
+    let bill = await this.bills.findById(payment.billId);
     if (!bill) {
       await this.flag({ kind: 'orphan_webhook', paymentId: payment._id, transactionId: ev.transactionId, amountCents: ev.amountCents, note: 'El cobro existe pero su cuenta no.' });
       return 'orphan';
@@ -266,55 +382,86 @@ export class PaymentsService implements OnApplicationBootstrap, OnModuleDestroy 
       await this.flag({ kind: 'orphan_webhook', billId: bill._id, paymentId: payment._id, transactionId: ev.transactionId, amountCents: ev.amountCents, note: 'Pago recibido para una cuenta anulada: devolver al cliente.' });
       return 'orphan';
     }
-    if (bill.status === 'paid') return this.recordDuplicate(payment, bill, ev);
+    bill = await this.ensureParts(bill);
+    const partId = payment.partId ?? bill.parts[0]._id;
+    const part = bill.parts.id(partId);
+    if (!part) {
+      await this.flag({ kind: 'orphan_webhook', billId: bill._id, paymentId: payment._id, transactionId: ev.transactionId, amountCents: ev.amountCents, note: 'El cobro apunta a una subcuenta que ya no existe.' });
+      return 'orphan';
+    }
+    if (bill.status === 'paid' || part.status === 'paid') return this.recordDuplicate(payment, bill, ev);
 
-    // Cuenta abierta o en cobro. El monto debe ser el del cobro Y el total vigente de la cuenta.
-    if (ev.amountCents !== payment.amountCents || bill.totalCents !== ev.amountCents) {
+    // Subcuenta abierta o en cobro. El monto debe ser el del cobro Y el total vigente de la subcuenta.
+    if (ev.amountCents !== payment.amountCents || part.totalCents !== ev.amountCents) {
       await this.flag({
         kind: 'amount_mismatch', billId: bill._id, paymentId: payment._id, transactionId: ev.transactionId, amountCents: ev.amountCents,
-        note: `Se pagaron ${money(ev.amountCents)}; el cobro era de ${money(payment.amountCents)} y la cuenta suma ${money(bill.totalCents)}. La cuenta sigue abierta.`,
+        note: `Se pagaron ${money(ev.amountCents)}; el cobro era de ${money(payment.amountCents)} y la subcuenta suma ${money(part.totalCents)}. La cuenta sigue abierta.`,
       });
       return 'amount_mismatch';
     }
 
-    // Cierre atómico de la cuenta: si el webhook y la consulta llegan juntos, solo uno gana.
+    // Cierre atómico de la subcuenta: si el webhook y la consulta llegan juntos, solo uno gana.
     const closed = await this.bills.findOneAndUpdate(
-      { _id: bill._id, status: { $in: ['open', 'paying'] } },
-      { $set: { status: 'paid', paidAt: ev.paidAt, currentPaymentId: payment._id } },
+      { _id: bill._id, status: { $in: ['open', 'paying'] }, parts: { $elemMatch: { _id: partId, status: { $in: ['open', 'paying'] } } } },
+      { $set: { 'parts.$.status': 'paid', 'parts.$.paidAt': ev.paidAt, 'parts.$.paymentId': payment._id, 'parts.$.method': 'codi', currentPaymentId: payment._id } },
       { returnDocument: 'after' },
     );
     if (!closed) return this.recordDuplicate(payment, (await this.bills.findById(bill._id)) ?? bill, ev);
 
     const late = payment.status !== 'pending';
     payment.status = 'paid';
+    payment.partId = partId;
     payment.peyTransactionId = ev.transactionId;
     payment.paidAt = ev.paidAt;
     payment.paidLate = late || undefined;
     await payment.save();
 
-    // Si había otro cobro pendiente para esta cuenta (QR nuevo tras expirar el viejo), ya no tiene objeto.
-    const others = await this.payments.find({ billId: bill._id, _id: { $ne: payment._id }, status: { $in: ['pending', 'creating'] } });
+    // Si había otro cobro pendiente para esta subcuenta (QR nuevo tras expirar el viejo), ya no tiene objeto.
+    const others = await this.payments.find({ billId: bill._id, partId, _id: { $ne: payment._id }, status: { $in: ['pending', 'creating'] } });
     for (const o of others) {
       o.status = 'cancelled';
       await o.save();
       this.rt.emit('payment.updated', toPayment(o));
     }
+    return this.afterPartPaid(closed, payment, ev.paidAt, late ? 'paid_late' : 'paid', ev.source);
+  }
 
-    await this.orders.updateOne({ _id: closed.orderId }, { $set: { status: 'closed', closedAt: ev.paidAt } });
+  /** Una subcuenta quedó pagada (CoDi o manual). Si ya están todas, cierra la cuenta, libera la mesa e imprime el ticket único. */
+  private async afterPartPaid(closed: BillDoc, payment: PaymentDoc, paidAt: Date, outcome: PaidOutcome, source: string): Promise<PaidOutcome> {
+    const paymentDto = toPayment(payment);
+    if (!closed.parts.every((p) => p.status === 'paid')) {
+      const anyPaying = closed.parts.some((p) => p.status === 'paying');
+      const upd = (await this.bills.findOneAndUpdate({ _id: closed._id, status: { $in: ['open', 'paying'] } }, { $set: { status: anyPaying ? 'paying' : 'open' } }, { returnDocument: 'after' })) ?? closed;
+      const table = await this.tables.findByIdAndUpdate(closed.tableId, { $set: { status: anyPaying ? 'paying' : 'billing' } }, { returnDocument: 'after' });
+      const billDto = toBill(upd);
+      this.rt.emit('payment.paid', { payment: paymentDto, bill: billDto, table: table ? toTable(table) : undefined, tableNumber: closed.tableNumber, partId: String(payment.partId), billPaid: false });
+      this.rt.emit('bill.updated', billDto);
+      if (table) this.rt.emit('table.updated', toTable(table));
+      this.log.log(`Cuenta ${closed.number}: subcuenta pagada (${source}) ${money(payment.amountCents)}; faltan otras`);
+      return outcome;
+    }
+
+    const final = await this.bills.findOneAndUpdate({ _id: closed._id, status: { $in: ['open', 'paying'] } }, { $set: { status: 'paid', paidAt, currentPaymentId: payment._id } }, { returnDocument: 'after' });
+    if (!final) return outcome; // otra petición ya cerró la cuenta
+    await this.orders.updateOne({ _id: final.orderId }, { $set: { status: 'closed', closedAt: paidAt } });
     const table = await this.tables.findByIdAndUpdate(
-      closed.tableId,
+      final.tableId,
       { $set: { status: 'free', openOrderId: null, openBillId: null, openedAt: null, guests: null, totalCents: 0 } },
       { returnDocument: 'after' },
     );
 
-    const billDto = toBill(closed);
+    const billDto = toBill(final);
     const tableDto = table ? toTable(table) : undefined;
-    this.rt.emit('payment.paid', { payment: toPayment(payment), bill: billDto, table: tableDto, tableNumber: closed.tableNumber });
+    this.rt.emit('payment.paid', { payment: paymentDto, bill: billDto, table: tableDto, tableNumber: final.tableNumber, partId: String(payment.partId), billPaid: true });
     this.rt.emit('bill.updated', billDto);
     if (tableDto) this.rt.emit('table.updated', tableDto);
-    await this.print.forReceipt(billDto, { paidAt: payment.paidAt ? new Date(payment.paidAt).toISOString() : undefined, peyTransactionId: payment.peyTransactionId });
-    this.log.log(`Cuenta ${closed.number} pagada (${ev.source}${late ? ', tardío' : ''}) ${money(ev.amountCents)}`);
-    return late ? 'paid_late' : 'paid';
+
+    const paidPayments = await this.payments.find({ billId: final._id, status: 'paid' });
+    const refs: Record<string, string | undefined> = {};
+    for (const p of paidPayments) refs[String(p.partId ?? final.parts[0]?._id)] = p.peyTransactionId;
+    await this.print.forReceipt(billDto, { paidAt: paidAt.toISOString(), refs });
+    this.log.log(`Cuenta ${final.number} pagada (${source}) ${money(final.totalCents + final.tipCents)}`);
+    return outcome;
   }
 
   private async findPayment(ev: PaidEvent): Promise<PaymentDoc | null> {
@@ -484,6 +631,22 @@ const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 // ---------------------------------------------------------------------- HTTP
 
+export class AssignDto {
+  @IsInt() @Min(0) lineIndex!: number;
+  @IsOptional() @IsInt() @Min(1) @Max(50) diner?: number | null;
+}
+export class CheckoutDto {
+  @IsIn(['none', 'equal', 'diners']) mode!: SplitMode;
+  @IsOptional() @IsInt() @Min(2) @Max(12) n?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100) tipPercent?: number;
+  @IsOptional() @IsInt() @Min(0) tipCents?: number;
+  @IsOptional() @IsBoolean() printTicket?: boolean;
+  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => AssignDto) assignments?: AssignDto[];
+}
+export class ManualPayDto {
+  @IsIn(['cash', 'card']) method!: 'cash' | 'card';
+}
+
 class SimulatePayDto {
   @IsOptional() @IsInt() @Min(1) amountCents?: number;
 }
@@ -501,6 +664,28 @@ export class PaymentsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.svc.createCodi(id, key, user);
+  }
+
+  @Post('bills/:id/checkout') @HttpCode(200) checkout(@Param('id') id: string, @Body() dto: CheckoutDto) {
+    return this.svc.checkout(id, dto);
+  }
+
+  @Post('bills/:id/parts/:partId/pay/codi') payPart(
+    @Param('id') id: string,
+    @Param('partId') partId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.svc.createCodi(id, key, user, partId);
+  }
+
+  @Post('bills/:id/parts/:partId/pay/manual') @HttpCode(201) payManual(
+    @Param('id') id: string,
+    @Param('partId') partId: string,
+    @Body() dto: ManualPayDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.svc.payManual(id, partId, dto.method, user);
   }
 
   @Get('payments/:id') get(@Param('id') id: string) {

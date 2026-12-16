@@ -28,8 +28,8 @@ describe('dinero en centavos', () => {
     expect(pesosToCents(150)).toBe(15000);
   });
 
-  it('el tope de cobro nunca supera 5000 aunque el entorno pida más', () => {
-    expect(PAY_LIMIT_HARD_CENTS).toBe(5000);
-    expect(config.payLimitCents).toBe(5000);
+  it('el tope de cobro nunca supera 10000 aunque el entorno pida más', () => {
+    expect(PAY_LIMIT_HARD_CENTS).toBe(10000);
+    expect(config.payLimitCents).toBe(10000);
   });
 });

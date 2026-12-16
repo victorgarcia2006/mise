@@ -224,6 +224,7 @@ describe('summary.updated en tiempo real', () => {
       c.on('connect', () => res(c));
       c.on('connect_error', rej);
     });
+    await new Promise((r) => setTimeout(r, 1100)); // deja salir el resumen pendiente de pruebas anteriores
     const got: any[] = [];
     s.on('summary.updated', (e) => got.push(e));
     const { bill } = await makeBill();

@@ -54,6 +54,8 @@ export class OrderLine {
   @Prop({ required: true, min: 0 }) unitPriceCents!: number;
   @Prop({ required: true, min: 1, max: 99 }) quantity!: number;
   @Prop() comment?: string;
+  /** Comensal (1..N) al que pertenece; sin valor = compartido. */
+  @Prop({ type: Number, default: null }) diner?: number | null;
   @Prop({ default: 'draft', enum: ['draft', 'sent'] }) state!: 'draft' | 'sent';
   @Prop({ type: Types.ObjectId }) ticketId?: Types.ObjectId;
 }
@@ -99,8 +101,36 @@ export class BillLine {
   @Prop({ required: true }) unitPriceCents!: number;
   @Prop({ required: true }) totalCents!: number;
   @Prop() comment?: string;
+  @Prop({ type: Number, default: null }) diner?: number | null;
 }
 export const BillLineSchema = SchemaFactory.createForClass(BillLine);
+
+@Schema({ _id: false })
+export class BillPartItem {
+  @Prop({ required: true }) name!: string;
+  @Prop({ required: true }) quantity!: number;
+  @Prop({ required: true }) unitPriceCents!: number;
+  @Prop({ required: true }) totalCents!: number;
+  @Prop() comment?: string;
+}
+export const BillPartItemSchema = SchemaFactory.createForClass(BillPartItem);
+
+/** Subcuenta: una parte de la cuenta que se cobra por separado (con su propina y su QR). Siempre hay al menos una. */
+@Schema()
+export class BillPart {
+  _id!: Types.ObjectId;
+  @Prop({ required: true }) label!: string;
+  @Prop({ type: Number, default: null }) diner?: number | null;
+  @Prop({ type: [BillPartItemSchema], default: [] }) items!: BillPartItem[];
+  @Prop({ required: true, min: 0 }) subtotalCents!: number;
+  @Prop({ default: 0, min: 0 }) tipCents!: number;
+  @Prop({ required: true, min: 0 }) totalCents!: number;
+  @Prop({ default: 'open', enum: ['open', 'paying', 'paid'] }) status!: 'open' | 'paying' | 'paid';
+  @Prop({ enum: ['codi', 'cash', 'card'] }) method?: 'codi' | 'cash' | 'card';
+  @Prop({ type: Types.ObjectId, default: null }) paymentId?: Types.ObjectId | null;
+  @Prop() paidAt?: Date;
+}
+export const BillPartSchema = SchemaFactory.createForClass(BillPart);
 
 @Schema({ timestamps: true })
 export class Bill {
@@ -113,6 +143,12 @@ export class Bill {
   @Prop({ default: 'open', enum: ['open', 'paying', 'paid', 'void'] }) status!: 'open' | 'paying' | 'paid' | 'void';
   @Prop({ type: Types.ObjectId, default: null }) currentPaymentId!: Types.ObjectId | null;
   @Prop() paidAt?: Date;
+  /** Propina total de la cuenta (se reparte entre las subcuentas) y cómo se pidió. */
+  @Prop({ default: 0, min: 0 }) tipCents!: number;
+  @Prop({ type: Number, default: null }) tipPercent?: number | null;
+  /** Respuesta a "¿ticket impreso?": true imprime, false no, sin valor = lo que diga el ajuste general. */
+  @Prop({ type: Boolean, default: null }) printTicket?: boolean | null;
+  @Prop({ type: [BillPartSchema], default: [] }) parts!: Types.DocumentArray<BillPart>;
 }
 export const BillSchema = SchemaFactory.createForClass(Bill);
 export type BillDoc = HydratedDocument<Bill>;
@@ -158,7 +194,9 @@ export const PaymentDuplicateSchema = SchemaFactory.createForClass(PaymentDuplic
 @Schema({ timestamps: true })
 export class Payment {
   @Prop({ type: Types.ObjectId, required: true, index: true }) billId!: Types.ObjectId;
-  @Prop({ default: 'codi_qr', enum: ['codi_qr'] }) method!: 'codi_qr';
+  @Prop({ default: 'codi_qr', enum: ['codi_qr', 'cash', 'card'] }) method!: 'codi_qr' | 'cash' | 'card';
+  /** Subcuenta que cubre este cobro. */
+  @Prop({ type: Types.ObjectId, index: true }) partId?: Types.ObjectId;
   @Prop({ required: true, min: 1 }) amountCents!: number;
   @Prop({ default: 'creating', enum: ['creating', 'pending', 'paid', 'expired', 'failed', 'cancelled'], index: true })
   status!: 'creating' | 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
