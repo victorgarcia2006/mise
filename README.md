@@ -1,5 +1,9 @@
 # Mise
 
+> **Landing del proyecto:** https://victorgarcia2006.github.io/mise/ · **Demo:** https://tablet-web-production-cc7ccd0b.up.railway.app · **Video:** https://www.youtube.com/watch?v=Yz0seyA1ZMA
+>
+> Equipo Hackchis: Lesli Suzeth Hernández Luévanos, Luis Fernando Escobedo Hernández, Víctor Alfredo García Calvillo, Esteban Josué Guerrero Saucedo y Citlali García Espinoza.
+
 Agente de inteligencia artificial para restaurantes pequeños. Este repositorio contiene **Mise Comanda** (tablet del mesero con cobro CoDi) y **Mise Admin** (el restaurante por dentro), para el Hackatón México 2026.
 
 ## Estructura
